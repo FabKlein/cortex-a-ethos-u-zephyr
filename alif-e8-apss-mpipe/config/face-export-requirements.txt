@@ -1,0 +1,5 @@
+# Add to the matching ExecuTorch export environment; retain its Torch pin.
+torch==2.13.0
+torchvision==0.28.0
+ultralytics==8.4.97
+opencv-python==5.0.0.93

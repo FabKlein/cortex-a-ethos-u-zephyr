@@ -1,0 +1,13 @@
+sds:
+  name: Metrics
+  description: Per-frame inference and pipeline metrics
+  tick-frequency: 1000
+  content:
+    - value: frame
+      type: uint32_t
+    - value: faces
+      type: uint32_t
+    - value: detector_wall
+      type: uint32_t
+      scale: 0.001
+      unit: ms

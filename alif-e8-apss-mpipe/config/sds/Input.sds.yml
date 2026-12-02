@@ -1,0 +1,10 @@
+sds:
+  name: Input
+  description: MT9M114 capture or RGB565LE replay input
+  tick-frequency: 1000
+  content:
+    - image:
+        pixel_format: RGB565
+        width: 640
+        height: 480
+        stride_bytes: 1280

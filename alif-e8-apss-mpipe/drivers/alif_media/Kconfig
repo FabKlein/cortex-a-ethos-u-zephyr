@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: Apache-2.0
+rsource "Kconfig.alif"
+config VIDEO_ALIF_MT9M114
+    bool
+    default y
+    depends on DT_HAS_APTINA_MT9M114_ALIF_MIPI_ENABLED
+rsource "Kconfig.cdc200"
+rsource "Kconfig.mw405"
+rsource "Kconfig.dphy"
+rsource "Kconfig.dsi"
+config MIPI_DPHY
+    bool
+    default y
+config MIPI_DPHY_LOG_LEVEL
+    int
+    default 2
+config VIDEO_MIPI_CSI2_DW
+    bool
+    default y
+    depends on DT_HAS_SNPS_DESIGNWARE_CSI_ENABLED
+config VIDEO_MIPI_CSI2_DW_INIT_PRIORITY
+    int
+    default 58

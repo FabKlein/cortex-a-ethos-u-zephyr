@@ -1,0 +1,19 @@
+sdsio:
+  interface:
+    usb:
+  workdir: ../../.cache/sds
+  metadir: .
+  streams:
+    - name: Input
+      view: image
+    - name: Panel
+      view: image
+    - name: Detections
+      view: csv
+    - name: DetectionsIndexed
+      view: csv
+    - name: Metrics
+      view: signal
+  play:
+    - step: NASA reference (50 frames)
+      labels: [reference.0]

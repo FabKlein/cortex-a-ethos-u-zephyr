@@ -1,0 +1,21 @@
+sds:
+  name: Detections
+  description: Decoded face boxes in 416 × 416 detector image coordinates
+  tick-frequency: 1000
+  content:
+    - value: x1
+      type: float
+      unit: px
+    - value: y1
+      type: float
+      unit: px
+    - value: x2
+      type: float
+      unit: px
+    - value: y2
+      type: float
+      unit: px
+    - value: confidence
+      type: float
+      scale: 100
+      unit: "%"

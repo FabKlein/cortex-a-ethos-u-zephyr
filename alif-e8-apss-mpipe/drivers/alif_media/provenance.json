@@ -1,0 +1,138 @@
+{
+  "repository": "https://github.com/alifsemi/zephyr_alif",
+  "revision": "97fddffd316f63f9325545ec5c3dfc9a5034d831",
+  "files": {
+    "drivers/alif_media/display_cdc200.c": {
+      "source": "drivers/display/display_cdc200.c",
+      "sha256": "885167775e491746977dfc01fa99b3a1b5bc0d5bc67250b16bd465f377dfa2d7"
+    },
+    "drivers/alif_media/display_cdc200.h": {
+      "source": "drivers/display/display_cdc200.h",
+      "sha256": "10b126457a0059937c26355b6d39c016228e5fe323f783eefaafe61169c3e305"
+    },
+    "drivers/alif_media/display_mw405.c": {
+      "source": "drivers/display/display_mw405.c",
+      "sha256": "feb4e2b67c375189ab7a02deae5c9f69a9ca44365011729d3c60b3823b3e067c"
+    },
+    "drivers/alif_media/Kconfig.cdc200": {
+      "source": "drivers/display/Kconfig.cdc200",
+      "sha256": "e84bdd955ce043e04b4c34b0ce591a77c9d0768ac827f0a02d97f055692a218b"
+    },
+    "drivers/alif_media/Kconfig.mw405": {
+      "source": "drivers/display/Kconfig.mw405",
+      "sha256": "44449ad87d9b11fa5750f31402ec3ba7a875fb718c3278498df519b816e16bed"
+    },
+    "drivers/alif_media/dsi_dw.c": {
+      "source": "drivers/mipi_dsi/dsi_dw.c",
+      "sha256": "05c8ef08cab3309d8bfd0b67e2f9b83757b7e6a27a13181db38fb704a85a4796"
+    },
+    "drivers/alif_media/dsi_dw.h": {
+      "source": "drivers/mipi_dsi/dsi_dw.h",
+      "sha256": "37a4f391c43e68a5bca8840e6043d98f9d8ea359dc7c485fa87ce3cb5bad41d4"
+    },
+    "drivers/alif_media/dphy_dw.c": {
+      "source": "drivers/mipi_dphy/dphy_dw.c",
+      "sha256": "e857d670959cdc8d6f5683de8338086c7572d61e6e6b9737b7d1ab00fa296465"
+    },
+    "drivers/alif_media/dphy_dw.h": {
+      "source": "drivers/mipi_dphy/dphy_dw.h",
+      "sha256": "d20b3df7775eefddab609c0aad20a1a03c99cd9e9b859a938891c51ff6a68090"
+    },
+    "drivers/alif_media/video_alif.c": {
+      "source": "drivers/video/video_alif.c",
+      "sha256": "b9ecad4b751610d0d7b07c571477c45bbd06cf929d96ecf3159f07e0de193e7c"
+    },
+    "drivers/alif_media/video_alif.h": {
+      "source": "drivers/video/video_alif.h",
+      "sha256": "43400f40d74f6ac9af4e7a93c4903a35df28c987f244ccd28032934f3e706fd4"
+    },
+    "drivers/alif_media/video_csi_dw.c": {
+      "source": "drivers/video/video_csi_dw.c",
+      "sha256": "3aac3373ac2822a67e271812eae9084b6e20adae7f48400c2785755733576e49"
+    },
+    "drivers/alif_media/video_csi_dw.h": {
+      "source": "drivers/video/video_csi_dw.h",
+      "sha256": "8d12203b06488e988da41d8c780ac0c60b8445c420ad3827793409254dcd833d"
+    },
+    "drivers/alif_media/Kconfig.alif": {
+      "source": "drivers/video/Kconfig.alif",
+      "sha256": "e06cd964e9abc2a3bd5b9695f8a2ee98d9d0d9519389f0e5b03deff894e83196"
+    },
+    "drivers/alif_media/include/zephyr/drivers/display/cdc200.h": {
+      "source": "include/zephyr/drivers/display/cdc200.h",
+      "sha256": "9faf8fcee794d2f42939c970be691c5917e53c374a41e5b17db855d7b645d26f"
+    },
+    "drivers/alif_media/include/zephyr/drivers/mipi_dsi/dsi_dw.h": {
+      "source": "include/zephyr/drivers/mipi_dsi/dsi_dw.h",
+      "sha256": "abc4b147ef52d5a6581d6689f09ff77849a190a91a919ed26854f3ef7e97b9e2"
+    },
+    "drivers/alif_media/include/zephyr/drivers/mipi_dphy/dphy_dw.h": {
+      "source": "include/zephyr/drivers/mipi_dphy/dphy_dw.h",
+      "sha256": "bfb9a71f66b1018cbfd837fac99007a53c93f276363ed0f23a1c01a435fc49ef"
+    },
+    "drivers/alif_media/include/zephyr/drivers/video/video_alif.h": {
+      "source": "include/zephyr/drivers/video/video_alif.h",
+      "sha256": "3e4c07093a776beac376c0054efd8bf74e0f4a6fe5a5f08c10425fab1cc67f07"
+    },
+    "dts/bindings/display/tes,cdc-2.1.yaml": {
+      "source": "dts/bindings/display/tes,cdc-2.1.yaml",
+      "sha256": "300afb5c099cadc5e7f1a251d61b3d888df7b3b280d9a354129087e918346a36"
+    },
+    "dts/bindings/display/focuslcd,mw405.yaml": {
+      "source": "dts/bindings/display/focuslcd,mw405.yaml",
+      "sha256": "f618d6e5a25795db2dd61724d8dbe43a6898aa35384d932b534f57ff5577e9e2"
+    },
+    "dts/bindings/mipi-dsi/snps,designware-dsi.yaml": {
+      "source": "dts/bindings/mipi-dsi/snps,designware-dsi.yaml",
+      "sha256": "d586dbf4a80902bd627a5d5de943fc60c1ae590ade70befc4770fdcce84d9542"
+    },
+    "dts/bindings/mipi-dphy/snps,designware-dphy.yaml": {
+      "source": "dts/bindings/mipi-dphy/snps,designware-dphy.yaml",
+      "sha256": "3421dc3bd3d88c829b656a61b469f3e1f708f33ec280342afd70c1e06a0adfa6"
+    },
+    "dts/bindings/video/alif,cam.yaml": {
+      "source": "dts/bindings/video/alif,cam.yaml",
+      "sha256": "6562707d421ead72ab780dcd1d376e39c61c77a863de93d5450b38c0cd01b743"
+    },
+    "dts/bindings/video/snps,designware-csi.yaml": {
+      "source": "dts/bindings/video/snps,designware-csi.yaml",
+      "sha256": "f3bda3f9bb5c653ed7aa35c509c887ec1f2eabac0c255298f5377fcc8afdfda8"
+    },
+    "drivers/alif_media/Kconfig.dphy": {
+      "source": "drivers/mipi_dphy/Kconfig.dw",
+      "sha256": "553fb9de64e99eb11f16285e780d1e3c4385abaa3bc11cfdaf3dbf07cec653c5"
+    },
+    "drivers/alif_media/Kconfig.dsi": {
+      "source": "drivers/mipi_dsi/Kconfig.dw",
+      "sha256": "e1ef8a48c4bf918129ee47cd4737bf0a5ebcb38cc8be3194d84fb014298d64ab"
+    },
+    "drivers/alif_media/mt9m114.c": {
+      "source": "drivers/video/mt9m114.c",
+      "sha256": "5a2b796bb1fcb9a34f1af5a237e2074932680864b860e7ca916feeba2669130d"
+    },
+    "dts/bindings/video/aptina,mt9m114-alif-mipi.yaml": {
+      "source": "dts/bindings/video/aptina,mt9m114.yaml",
+      "sha256": "e9d8d2944696ce9cfcd740996083d47fc246eba68d6e46470f18d58edd59f090"
+    }
+  },
+  "notes": "Hashes identify unmodified public source inputs. Local sources are adapted to Zephyr 4.5 and APSS; see README.md.",
+  "pack_reference": {
+    "pack": "AlifSemiconductor::Ensemble@2.2.1",
+    "source": "components/Source/MT9M114_Camera_Sensor.c",
+    "sha256": "fe404c0d7499f790717ac402a5a78e55627ddd9af4c7d22bdd8c38b721912094",
+    "license": "LicenseRef-Alif-Semiconductor",
+    "license_file": "drivers/alif_media/licenses/Alif-Semiconductor.txt",
+    "license_sha256": "f1d598c22f2bab994c12b4e2968c67651bae0679c61d24523ab76227966a4f58",
+    "adaptation": "MIPI VGA register tables and sensor patch payloads in mt9m114_pack.h; startup sequence adapted in mt9m114.c. No pack dependency at build time."
+  },
+  "apss_power_reference": {
+    "repository": "https://github.com/alifsemi/linux_alif",
+    "revision": "40788c10628315823f5bb3192658163a72b48e3b",
+    "purpose": "Register/address reference for independently implemented masked APSS VBAT MIPI supply/isolation setup; no Linux driver code is imported.",
+    "files": {
+      "drivers/phy/synopsys/alif-snps-dphy.h": "c276af7aed99333057f9a5e8c410ca9b374383ba896f1938034d7e40639d56ea",
+      "drivers/phy/synopsys/snps-dphy.c": "a11523e71103f1eb44fcc4f98572304fa9e6bb0722363f0653d927247f4ec486",
+      "arch/arm/boot/dts/alif/ensemble/common/ensemble-ex.dtsi": "f3780498d715476a8191e28b1c574884c69c6d152591e3f510fc61bb8a39f6eb"
+    }
+  }
+}

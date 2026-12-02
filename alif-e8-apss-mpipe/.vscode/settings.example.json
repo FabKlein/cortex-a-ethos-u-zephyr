@@ -1,0 +1,5 @@
+{
+    "alif.gdbPath": "/absolute/path/to/zephyr-sdk-1.0.1/gnu/arm-zephyr-eabi/bin/arm-zephyr-eabi-gdb",
+    "alif.jlinkGdbServer": "/absolute/path/to/JLinkGDBServerCLExe",
+    "alif.jlinkSerial": "your-probe-serial"
+}

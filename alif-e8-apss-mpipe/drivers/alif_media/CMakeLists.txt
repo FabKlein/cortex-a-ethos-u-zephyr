@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0
+if(CONFIG_YOLO26_MEDIA)
+zephyr_include_directories(include)
+target_sources(app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/media_clock.c)
+target_sources_ifdef(CONFIG_CDC200 app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/display_cdc200.c)
+target_sources_ifdef(CONFIG_MW405 app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/display_mw405.c)
+target_sources_ifdef(CONFIG_MIPI_DSI_DW app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/dsi_dw.c)
+target_sources_ifdef(CONFIG_MIPI_DPHY_DW app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/dphy_dw.c)
+target_sources_ifdef(CONFIG_VIDEO_ALIF_CAM app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/video_alif.c)
+target_sources_ifdef(CONFIG_VIDEO_MIPI_CSI2_DW app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/video_csi_dw.c)
+target_sources_ifdef(CONFIG_VIDEO_ALIF_MT9M114 app PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/mt9m114.c)
+endif()

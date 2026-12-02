@@ -1,0 +1,23 @@
+sds:
+  name: DetectionsIndexed
+  description: Face boxes joined to the firmware frame index from Metrics
+  tick-frequency: 1000
+  content:
+    - value: frame
+      type: uint32_t
+    - value: x1
+      type: float
+      unit: px
+    - value: y1
+      type: float
+      unit: px
+    - value: x2
+      type: float
+      unit: px
+    - value: y2
+      type: float
+      unit: px
+    - value: confidence
+      type: float
+      scale: 100
+      unit: "%"

@@ -1,0 +1,48 @@
+diff --git a/zephyr/CMakeLists.txt b/zephyr/CMakeLists.txt
+index 1ad473750c..fdf002b4f1 100644
+--- a/zephyr/CMakeLists.txt
++++ b/zephyr/CMakeLists.txt
+@@ -6,6 +6,11 @@
+ # SPDX-License-Identifier: Apache-2.0
+ 
+ if(CONFIG_EXECUTORCH)
++  set(_EXECUTORCH_SAVED_ZEPHYR_PYTHON "${PYTHON_EXECUTABLE}")
++  if(DEFINED EXECUTORCH_CODEGEN_PYTHON AND
++     NOT "${EXECUTORCH_CODEGEN_PYTHON}" STREQUAL "")
++    set(PYTHON_EXECUTABLE "${EXECUTORCH_CODEGEN_PYTHON}")
++  endif()
+ 
+   set(CMAKE_POSITION_INDEPENDENT_CODE OFF)
+ 
+@@ -54,7 +59,9 @@ if(CONFIG_EXECUTORCH)
+   if(CONFIG_CPU_CORTEX_M)
+     set(EXECUTORCH_BUILD_CORTEX_M ON)
+   endif()
+-  if(CONFIG_CPU_CORTEX_A)
++  # Cortex-A Zephyr applications may be fully delegated and explicitly disable
++  # XNNPACK to avoid pulling a host-oriented CPU backend into firmware builds.
++  if(CONFIG_CPU_CORTEX_A AND NOT DEFINED EXECUTORCH_BUILD_XNNPACK)
+     set(EXECUTORCH_BUILD_XNNPACK ON)
+   endif()
+   # Zephyr renamed these symbols to ARM_ETHOS_U in 4.3. Keep compatibility with
+@@ -76,7 +83,12 @@ if(CONFIG_EXECUTORCH)
+   )
+   set(EXECUTORCH_OPTIMIZE_SIZE ${CONFIG_EXECUTORCH_OPTIMIZE_FOR_SIZE})
+ 
+-  add_subdirectory(${EXECUTORCH_DIR} ${CMAKE_CURRENT_BINARY_DIR}/executorch)
++  # Zephyr applications normally link a selective set of ExecuTorch targets.
++  # Keep unrelated desktop/all-operator targets out of the default build; any
++  # target referenced by the application is still built through dependencies.
++  add_subdirectory(
++    ${EXECUTORCH_DIR} ${CMAKE_CURRENT_BINARY_DIR}/executorch EXCLUDE_FROM_ALL
++  )
+ 
+   # Get Zephyr's compiler flags that include the correct ARM architecture
+   # settings
+@@ -173,4 +185,6 @@ if(CONFIG_EXECUTORCH)
+                          ${EXECUTORCH_DIR}/third-party/flatcc/include
+   )
+ 
++  set(PYTHON_EXECUTABLE "${_EXECUTORCH_SAVED_ZEPHYR_PYTHON}")
++
+ endif()

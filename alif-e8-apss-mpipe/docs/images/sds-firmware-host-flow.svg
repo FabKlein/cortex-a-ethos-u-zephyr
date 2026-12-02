@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1120" height="1072" viewBox="0 0 1120 1072" role="img" aria-labelledby="title desc">
+  <title id="title">Arm SDS on Alif E8 — Record and Play</title>
+  <desc id="desc">VS Code controls the host SDSIO server. During Record the E8 captures camera frames. During Play the server supplies raw Input frames over USB. Both paths run through the same mpipe graph and U85 detector. The server saves raw Input during Record and saves Panel, Detections, and Metrics during both modes.</desc>
+  <style>
+    text { font-family: system-ui, sans-serif; fill: #16243b; }
+    .heading { font-size: 33px; font-weight: 700; }
+    .section { font-size: 21px; font-weight: 700; }
+    .label { font-size: 18px; font-weight: 700; }
+    .body { font-size: 16px; fill: #344962; }
+    .code { font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 15px; }
+    .band { fill: #eef3fa; stroke: #cad5e3; }
+    .box { fill: #fff; stroke: #b0bfd2; }
+    .record { fill: #e1f4ef; stroke: #75b6aa; }
+    .play { fill: #f1ebff; stroke: #a699d0; }
+    .out { fill: #e6f0ff; stroke: #91acd2; }
+    .arrow { fill: none; stroke: #52637a; stroke-width: 2; }
+    .record-line { fill: none; stroke: #087469; stroke-width: 2; }
+    .play-line { fill: none; stroke: #6544af; stroke-width: 2; }
+    .out-line { fill: none; stroke: #245ba2; stroke-width: 2; }
+    .divider { stroke: #cbd6e5; }
+  </style>
+
+  <rect width="1120" height="1072" rx="18" fill="#f8faff"/>
+  <text class="heading" x="24" y="50">Arm SDS on Alif E8</text>
+  <text class="body" x="24" y="76">Record a camera feed or replay raw frames through the same face detection pipeline.</text>
+
+  <rect class="band" x="24" y="98" width="1072" height="137" rx="14"/>
+  <text class="section" x="44" y="130">Host control</text>
+  <rect class="box" x="44" y="145" width="316" height="74" rx="9"/>
+  <text class="label" x="60" y="171">Arm SDS in VS Code</text>
+  <text class="body" x="60" y="196">Record · Play and select a label · Stop</text>
+  <path class="arrow" d="M360 182H440"/>
+  <polygon points="440 182 431 177 431 187" fill="#52637a"/>
+  <rect class="box" x="443" y="145" width="633" height="74" rx="9"/>
+  <text class="label" x="459" y="171">SDSIO-Server</text>
+  <text class="body" x="459" y="196"><tspan class="code">e8.sdsio.yml</tspan><tspan> sets USB, the working directory, stream names, and playback labels.</tspan></text>
+
+  <rect class="band" x="24" y="252" width="1072" height="490" rx="14"/>
+  <text class="section" x="44" y="285">Alif E8 firmware</text>
+  <text class="body" x="44" y="311">The controller reads SDS mode flags, opens streams, and starts mpipe. Stop or EOF drains the graph and closes the files.</text>
+
+  <rect class="record" x="44" y="329" width="420" height="74" rx="9"/>
+  <text class="label" x="60" y="355">Record · MT9M114 camera</text>
+  <text class="body" x="60" y="381">Dequeue a raw frame. Timeslots start at zero.</text>
+
+  <rect class="play" x="608" y="329" width="468" height="74" rx="9"/>
+  <text class="label" x="624" y="355">Play · server reads Input.0.sds</text>
+  <text class="body" x="624" y="381">USB OUT (0x01) → <tspan class="code">sds_read_frame()</tspan> preserves the timeslot.</text>
+  <path class="record-line" d="M254 403V414H465V427"/>
+  <polygon points="465 427 460 418 470 418" fill="#087469"/>
+  <path class="play-line" d="M842 403V414H655V427"/>
+  <polygon points="655 427 650 418 660 418" fill="#6544af"/>
+
+  <rect class="box" x="316" y="429" width="488" height="62" rx="9"/>
+  <text class="label" x="560" y="455" text-anchor="middle">pipeline.c · mpipe source → tee</text>
+  <text class="body" x="560" y="477" text-anchor="middle">Both queues share the raw frame and its timeslot.</text>
+  <path class="arrow" d="M465 491V506H254V521"/>
+  <polygon points="254 521 249 512 259 512" fill="#52637a"/>
+  <path class="arrow" d="M655 491V506H842V521"/>
+  <polygon points="842 521 837 512 847 512" fill="#52637a"/>
+
+  <rect class="box" x="44" y="523" width="420" height="73" rx="9"/>
+  <text class="label" x="60" y="549">Inference queue · detector.cpp</text>
+  <text class="body" x="60" y="574">Crop → quantize → ExecuTorch / U85 → decode boxes</text>
+  <path class="arrow" d="M464 565H605"/>
+  <polygon points="605 565 596 560 596 570" fill="#52637a"/>
+  <text class="body" x="534" y="537" text-anchor="middle">Same-frame</text>
+  <text class="body" x="534" y="555" text-anchor="middle">face result</text>
+  <rect class="box" x="608" y="523" width="468" height="73" rx="9"/>
+  <text class="label" x="624" y="549">Preview queue · pixelation → overlay</text>
+  <text class="body" x="624" y="574">Render the panel using that frame’s boxes and scores.</text>
+  <path class="arrow" d="M842 596V609H560V623"/>
+  <polygon points="560 623 555 614 565 614" fill="#52637a"/>
+
+  <rect class="out" x="165" y="625" width="790" height="99" rx="9"/>
+  <text class="label" x="560" y="651" text-anchor="middle">SDS sink → client.c worker → usb.c</text>
+  <text class="code" x="560" y="678" text-anchor="middle">sds_write_frame(raw, panel, timeslot, result)</text>
+  <text class="body" x="560" y="704" text-anchor="middle">USB IN (0x81) returns the blocks to the server. One frame stays in flight until I/O completes.</text>
+
+  <path class="out-line" d="M560 724V755"/>
+  <polygon points="560 755 555 746 565 746" fill="#245ba2"/>
+  <rect class="band" x="24" y="757" width="1072" height="294" rx="14"/>
+  <text class="section" x="44" y="789">Host files and viewers · .cache/sds/</text>
+  <text class="body" x="44" y="814">Stream names select files. Matching <tspan class="code">*.sds.yml</tspan> metadata defines the payload. For example, <tspan class="code">Input.sds.yml</tspan> defines the raw image layout.</text>
+
+  <rect class="box" x="44" y="828" width="1032" height="193" rx="8"/>
+  <path d="M45 865H1075V836Q1075 829 1068 829H52Q45 829 45 836Z" fill="#e5edf8"/>
+  <g class="divider">
+    <path d="M44 865H1076M44 904H1076M44 943H1076M44 982H1076M164 828V1021M350 828V1021M576 828V1021"/>
+  </g>
+  <g class="label">
+    <text x="58" y="853">Stream</text><text x="178" y="853">Record writes</text>
+    <text x="364" y="853">Play reads / writes</text><text x="590" y="853">Payload and view</text>
+    <text x="58" y="890">Input</text><text x="58" y="929">Panel</text>
+    <text x="58" y="968">Detections</text><text x="58" y="1007">Metrics</text>
+  </g>
+  <g class="code">
+    <text x="178" y="890">Input.0.sds</text><text x="364" y="890">Read Input.0.sds</text>
+    <text x="178" y="929">Panel.0.sds</text><text x="364" y="929">Write Panel.0.p.sds</text>
+    <text x="178" y="968">Detections.0.sds</text><text x="364" y="968">Write Detections.0.p.sds</text>
+    <text x="178" y="1007">Metrics.0.sds</text><text x="364" y="1007">Write Metrics.0.p.sds</text>
+  </g>
+  <g class="body">
+    <text x="590" y="890">Raw 640 × 480 RGB565 · image</text>
+    <text x="590" y="929">Rendered 480 × 800 RGB565 with overlay · image</text>
+    <text x="590" y="968">Box coordinates and confidence · CSV</text>
+    <text x="590" y="1007">Frame sequence, face count, detector time (ms) · signal</text>
+    <text x="44" y="1041">All streams for a frame share the same millisecond timeslot. File examples use label 0.</text>
+  </g>
+</svg>

@@ -1,0 +1,17 @@
+/build/
+/models/*.pte
+/models/face/*.pt
+/models/face/generated/
+/models/face/.cache/
+/.cache/
+/.venv*/
+/logs/
+/rollback-ctx180/
+/build-*/
+/build-result.json
+/*.log
+/.env
+/.DS_Store
+*.pyc
+__pycache__/
+/.vscode/settings.json

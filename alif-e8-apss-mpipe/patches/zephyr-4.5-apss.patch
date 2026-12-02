@@ -1,0 +1,72 @@
+diff --git a/arch/arm/core/cortex_a_r/reset.S b/arch/arm/core/cortex_a_r/reset.S
+index c6c2da715..39d06bc2f 100644
+--- a/arch/arm/core/cortex_a_r/reset.S
++++ b/arch/arm/core/cortex_a_r/reset.S
+@@ -66,6 +66,18 @@ __start:
+ SECTION_SUBSEC_FUNC(TEXT, _reset_section, z_arm_reset)
+ SECTION_SUBSEC_FUNC(TEXT, _reset_section, __start)
+ #endif
++#if defined(CONFIG_SOC_FAMILY_ENSEMBLE_APSS) && (CONFIG_MP_MAX_NUM_CPUS == 1)
++    /* Alif secure boot may release both APSS cores at the same entry point.
++     * Park secondaries before initializing shared stacks, data or MMU tables.
++     */
++    mrc p15, 0, r0, c0, c0, 5
++    ands r0, r0, #0xff
++    beq 1f
++0:  wfe
++    b 0b
++1:
++#endif
++
+ #if defined(CONFIG_AARCH32_ARMV8_A_MONITOR_INIT)
+     /*
+      * ARMv8-A AArch32 Monitor mode (EL3 AArch32) initialization.
+diff --git a/cmake/gcc-m-fpu.cmake b/cmake/gcc-m-fpu.cmake
+index e5594ecca..196adb0da 100644
+--- a/cmake/gcc-m-fpu.cmake
++++ b/cmake/gcc-m-fpu.cmake
+@@ -50,7 +50,9 @@ if("${ARCH}" STREQUAL "arm")
+ 
+     set(GCC_M_FPU ${FPU_FOR_${GCC_M_CPU}})
+   elseif(CONFIG_CPU_AARCH32_CORTEX_A)
+-    if(CONFIG_CPU_CORTEX_A7)
++    if(CONFIG_CPU_CORTEX_A32)
++      set(GCC_M_FPU neon-fp-armv8)
++    elseif(CONFIG_CPU_CORTEX_A7)
+       set(GCC_M_FPU vfpv4-d16)
+     elseif(CONFIG_CPU_CORTEX_A9)
+       set(GCC_M_FPU vfpv3)
+diff --git a/soc/alif/ensemble/apss/mmu_regions.c b/soc/alif/ensemble/apss/mmu_regions.c
+index 9739c252c..cc82635a8 100644
+--- a/soc/alif/ensemble/apss/mmu_regions.c
++++ b/soc/alif/ensemble/apss/mmu_regions.c
+@@ -7,9 +7,9 @@
+ #include <zephyr/devicetree.h>
+ 
+ /*
+- * Only the GIC is mapped statically here, as it is accessed before the
+- * driver model is up. All other peripherals are mapped on demand by their
+- * drivers through the DEVICE_MMIO API.
++ * The GIC is accessed before the driver model is up. Ethos-U uses physical
++ * pointers, so map its registers and shared non-cacheable SRAM1 explicitly.
++ * Other peripheral drivers use DEVICE_MMIO; leave kernel SRAM0 attributes intact.
+  */
+ static const struct arm_mmu_region mmu_regions[] = {
+ 	MMU_REGION_FLAT_ENTRY("GICD",
+@@ -21,6 +21,16 @@ static const struct arm_mmu_region mmu_regions[] = {
+ 		DT_REG_ADDR_BY_IDX(DT_NODELABEL(gic), 1),
+ 		DT_REG_SIZE_BY_IDX(DT_NODELABEL(gic), 1),
+ 		MT_DEVICE | MPERM_R | MPERM_W),
++#if defined(CONFIG_ETHOS_U) && DT_NODE_HAS_STATUS(DT_NODELABEL(ethosu1), okay)
++	MMU_REGION_FLAT_ENTRY("ETHOS_U",
++		DT_REG_ADDR(DT_NODELABEL(ethosu1)),
++		DT_REG_SIZE(DT_NODELABEL(ethosu1)),
++		MT_DEVICE | MPERM_R | MPERM_W),
++	MMU_REGION_FLAT_ENTRY("SRAM1",
++		DT_REG_ADDR(DT_NODELABEL(sram1)),
++		DT_REG_SIZE(DT_NODELABEL(sram1)),
++		MT_NORMAL | MATTR_SHARED | MPERM_R | MPERM_W),
++#endif
+ };
+ 
+ const struct arm_mmu_config mmu_config = {

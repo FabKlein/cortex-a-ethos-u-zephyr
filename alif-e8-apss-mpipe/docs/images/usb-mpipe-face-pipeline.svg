@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<svg xmlns="http://www.w3.org/2000/svg" width="1560" height="1180" viewBox="0 0 1560 1180"
+     role="img" aria-labelledby="title description">
+  <title id="title">USB video through the Alif E8 mpipe face privacy pipeline</title>
+  <desc id="description">A Python host sends reference RGB565 video through PyUSB and libusb.
+    The E8 receives it through Zephyr's USB vendor class and Alif DWC3 driver. An mpipe source
+    and tee share the raw frame between two queues: ExecuTorch YOLO26n face detection on Ethos-U85,
+    and a rendering branch that waits for that frame's detections, pixelates faces, draws boxes
+    and labels, and returns the complete rendered panel through a USB sink. The host previews
+    returned panels with OpenCV and records them as RGB565 and an FFmpeg-encoded MP4.</desc>
+  <defs>
+    <style>
+      text { font-family: Arial, Helvetica, sans-serif; fill: #0f172a; }
+      .title { font-size: 30px; font-weight: 700; }
+      .subtitle { font-size: 20px; fill: #475569; }
+      .section { font-size: 18px; font-weight: 700; letter-spacing: 1px; fill: #334155; }
+      .node-title { font-size: 23px; font-weight: 700; }
+      .body { font-size: 18px; }
+      .small { font-size: 16px; fill: #475569; }
+      .code { font-family: Menlo, Consolas, monospace; font-size: 15px; fill: #475569; }
+      .transport { font-size: 18px; font-weight: 700; fill: #075985; }
+      .metadata { font-size: 18px; fill: #1d4ed8; }
+      .host { fill: white; stroke: #60a5fa; stroke-width: 2; }
+      .app { fill: #f5f3ff; stroke: #8b5cf6; stroke-width: 2; }
+      .core { fill: #ecfdf5; stroke: #059669; stroke-width: 2; }
+      .data { fill: none; stroke: #334155; stroke-width: 3; }
+      .meta { fill: none; stroke: #2563eb; stroke-width: 3; stroke-dasharray: 8 6; }
+    </style>
+  </defs>
+
+  <rect width="1560" height="1180" fill="#f8fafc"/>
+  <text x="32" y="43" class="title">USB face privacy demo · software blocks and data flow</text>
+  <text x="32" y="76" class="subtitle">Host player → E8 mpipe → face pixelation + boxes → host viewer / recorder</text>
+
+  <rect x="28" y="105" width="1504" height="185" rx="18" fill="#eff6ff" stroke="#bfdbfe" stroke-width="2"/>
+  <text x="50" y="134" class="section">HOST · macOS · one Python application handles send and receive</text>
+  <rect x="60" y="150" width="560" height="120" rx="12" class="host"/>
+  <text x="80" y="179" class="node-title">USB video player</text>
+  <text x="80" y="207" class="body">FFmpeg-prepared clip → RGB565LE → PyUSB / libusb</text>
+  <text x="80" y="235" class="code">scripts/prepare_usb_video.py · scripts/usb_video.py</text>
+  <text x="80" y="257" class="small">640×480 input · reference: 50 frames / 10 seconds</text>
+
+  <rect x="940" y="150" width="560" height="120" rx="12" class="host"/>
+  <text x="960" y="179" class="node-title">USB viewer + recorder</text>
+  <text x="960" y="207" class="body">PyUSB / libusb → OpenCV preview + RGB565 capture</text>
+  <text x="960" y="235" class="code">scripts/usb_video.py · FFmpeg → processed.mp4</text>
+  <text x="960" y="257" class="small">Full 480×800 panel · per-frame CRC / timing journal</text>
+
+  <rect x="28" y="330" width="1504" height="650" rx="18" fill="#f0fdfa" stroke="#5eead4" stroke-width="2"/>
+  <text x="513" y="362" class="section">ALIF E8 · ZEPHYR 4.5 · CORTEX-A32 APSS</text>
+  <path d="M 340 270 V 385" class="data"/>
+  <polygon points="340,385 332,369 348,369" fill="#334155"/>
+  <text x="359" y="315" class="transport">USB bulk OUT · EP 0x01</text>
+  <path d="M 1220 385 V 270" class="data"/>
+  <polygon points="1220,270 1228,286 1212,286" fill="#334155"/>
+  <text x="939" y="315" class="transport">USB bulk IN · EP 0x81</text>
+
+  <rect x="60" y="385" width="1440" height="110" rx="12" fill="#e0f2fe" stroke="#0284c7" stroke-width="2"/>
+  <text x="80" y="415" class="node-title">Shared native USB transport · receive and return paths</text>
+  <text x="80" y="444" class="body">Application vendor class → Zephyr USBD / UDC API → Alif DWC3 driver → USB controller</text>
+  <text x="80" y="475" class="code">src/usb/bridge.c · src/usb/protocol.c · drivers/alif_usb/udc_dwc3.c · SRAM1 DMA bounce buffers</text>
+  <path d="M 190 495 V 550" class="data"/>
+  <polygon points="190,550 182,534 198,534" fill="#334155"/>
+  <text x="211" y="528" class="transport">FRAME · 640×480 RGB565LE</text>
+  <path d="M 1387 550 V 495" class="data"/>
+  <polygon points="1387,495 1395,511 1379,511" fill="#334155"/>
+  <text x="1028" y="528" class="transport">RESULT · 480×800 RGB565LE</text>
+
+  <rect x="60" y="550" width="260" height="140" rx="12" class="app"/>
+  <text x="80" y="582" class="node-title">mpipe source</text>
+  <text x="80" y="609" class="code">usb-source</text>
+  <text x="80" y="636" class="small">usb_bridge_receive()</text>
+  <text x="80" y="662" class="small">Raw-frame pool + net_buf token</text>
+  <text x="80" y="682" class="code">src/face/pipeline.c</text>
+  <path d="M 320 620 H 360" class="data"/>
+  <polygon points="360,620 344,628 344,612" fill="#334155"/>
+
+  <rect x="360" y="578" width="100" height="90" rx="12" class="core"/>
+  <text x="410" y="615" class="node-title" text-anchor="middle">tee</text>
+  <text x="410" y="642" class="small" text-anchor="middle">share refs</text>
+  <path d="M 460 620 H 510" class="data"/>
+  <polygon points="510,620 494,628 494,612" fill="#334155"/>
+
+  <rect x="510" y="550" width="200" height="140" rx="12" class="core"/>
+  <text x="530" y="582" class="node-title">Preview queue</text>
+  <text x="530" y="611" class="code">preview-queue</text>
+  <text x="530" y="641" class="small">mpipe queue worker</text>
+  <text x="530" y="668" class="small">1 slot · non-leaky</text>
+  <path d="M 710 620 H 750" class="data"/>
+  <polygon points="750,620 734,628 734,612" fill="#334155"/>
+
+  <rect x="750" y="550" width="245" height="140" rx="12" class="app"/>
+  <text x="770" y="582" class="node-title">Face pixelation</text>
+  <text x="770" y="611" class="code">face-pixelate</text>
+  <text x="770" y="639" class="small">Wait for this frame's result</text>
+  <text x="770" y="665" class="small">416×416 view · 16×16 mosaic</text>
+  <text x="770" y="683" class="code">src/face/image.c</text>
+  <path d="M 995 620 H 1035" class="data"/>
+  <polygon points="1035,620 1019,628 1019,612" fill="#334155"/>
+
+  <rect x="1035" y="550" width="200" height="140" rx="12" class="app"/>
+  <text x="1055" y="582" class="node-title">Overlay</text>
+  <text x="1055" y="611" class="code">face-overlay</text>
+  <text x="1055" y="639" class="small">Yellow boxes / labels</text>
+  <text x="1055" y="665" class="small">FACE + confidence</text>
+  <text x="1055" y="683" class="code">src/face/image.c</text>
+  <path d="M 1235 620 H 1275" class="data"/>
+  <polygon points="1275,620 1259,628 1259,612" fill="#334155"/>
+
+  <rect x="1275" y="550" width="225" height="140" rx="12" class="app"/>
+  <text x="1295" y="582" class="node-title">mpipe USB sink</text>
+  <text x="1295" y="611" class="code">usb-sink</text>
+  <text x="1295" y="639" class="small">usb_bridge_present()</text>
+  <text x="1295" y="665" class="small">Send composed panel</text>
+  <text x="1295" y="683" class="code">src/face/pipeline.c</text>
+
+  <path d="M 410 668 V 852 H 510" class="data"/>
+  <polygon points="510,852 494,860 494,844" fill="#334155"/>
+  <text x="68" y="769" class="section">INFERENCE BRANCH</text>
+  <text x="68" y="801" class="body">Same immutable raw frame</text>
+  <text x="68" y="828" class="small">Reference-counted ownership</text>
+
+  <rect x="510" y="780" width="200" height="145" rx="12" class="core"/>
+  <text x="530" y="812" class="node-title">Detect queue</text>
+  <text x="530" y="841" class="code">detect-queue</text>
+  <text x="530" y="872" class="small">mpipe queue worker</text>
+  <text x="530" y="901" class="small">1 slot · non-leaky</text>
+  <path d="M 710 852 H 750" class="data"/>
+  <polygon points="750,852 734,860 734,844" fill="#334155"/>
+
+  <rect x="750" y="780" width="485" height="145" rx="12" class="app"/>
+  <text x="770" y="812" class="node-title">ExecuTorch + YOLO26n face</text>
+  <text x="770" y="841" class="small">A32: crop 416×416 / quantize / decode</text>
+  <text x="770" y="876" class="body">Ethos-U delegate</text>
+  <path d="M 960 868 H 1051" class="data"/>
+  <polygon points="1051,868 1035,876 1035,860" fill="#334155"/>
+  <rect x="1062" y="851" width="150" height="37" rx="9" fill="#ede9fe" stroke="#8b5cf6"/>
+  <text x="1137" y="876" class="body" text-anchor="middle">U85-256 NPU</text>
+  <text x="770" y="912" class="code">src/face/detector.cpp · shared NPU scratch</text>
+  <path d="M 872 780 V 694" class="meta"/>
+  <polygon points="872,694 878,707 866,707" fill="#2563eb"/>
+  <text x="898" y="731" class="metadata">Same-frame detection metadata</text>
+  <text x="898" y="757" class="small">sequence, boxes, scores · ready semaphore</text>
+
+  <text x="60" y="956" class="small">Eight mpipe elements are linked in src/face/pipeline.c; the rendering queue runs pixelation, overlay and sink.</text>
+
+  <rect x="28" y="1010" width="1504" height="135" rx="16" fill="white" stroke="#cbd5e1" stroke-width="2"/>
+  <text x="50" y="1043" class="node-title">Wire protocol &amp; buffer ownership</text>
+  <text x="50" y="1074" class="body">E8VP v1 · 32-byte header · sequence + CRC32 · payload chunks ≤ 4096 bytes</text>
+  <text x="50" y="1104" class="body">One frame in flight · shared raw references · panel held until USB completion</text>
+  <text x="50" y="1130" class="small">USB mode: native bulk device, host playback/recording; physical camera/LCD are replaced at build time.</text>
+  <rect x="1165" y="1034" width="22" height="18" rx="4" class="app"/>
+  <text x="1198" y="1050" class="small">Application adapter / transform</text>
+  <rect x="1165" y="1070" width="22" height="18" rx="4" class="core"/>
+  <text x="1198" y="1086" class="small">Zephyr mpipe core element</text>
+  <path d="M 1165 1119 H 1187" class="meta"/>
+  <polygon points="1187,1119 1174,1125 1174,1113" fill="#2563eb"/>
+  <text x="1198" y="1124" class="small">Detection metadata</text>
+  <text x="32" y="1168" class="small">Custom USB transport; the tee shares raw buffers, while USB staging, model input and rendering perform explicit copies.</text>
+</svg>

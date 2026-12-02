@@ -1,0 +1,5 @@
+# Preserve unified-diff context and the byte-identical upstream INI.
+*.patch -whitespace
+config/ensemble_vela.ini -whitespace
+# Preserve the vendor license exactly, including original CRLF/trailing spaces.
+drivers/alif_media/licenses/Alif-Semiconductor.txt -text whitespace=-blank-at-eol

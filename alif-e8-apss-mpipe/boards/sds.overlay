@@ -1,0 +1,8 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#include "ensemble_e8_dk_ae822fa0e5597ls0_apss.overlay"
+#include "usb.overlay"
+
+&{/chosen} { /delete-property/ zephyr,display; };
+&cdc200 { status = "disabled"; };
+&mipi_dsi { status = "disabled"; };
+&mw405 { status = "disabled"; };

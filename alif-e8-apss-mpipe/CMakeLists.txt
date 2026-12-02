@@ -1,0 +1,78 @@
+cmake_minimum_required(VERSION 3.24)
+set(CMAKE_SKIP_INSTALL_RULES ON CACHE BOOL "" FORCE)
+set(EXECUTORCH_BUILD_XNNPACK OFF CACHE BOOL "" FORCE)
+list(APPEND DTS_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
+list(APPEND DTS_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/drivers/alif_media)
+find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
+project(alif_e8_apss_mpipe LANGUAGES C CXX)
+
+# Keep generated linker includes within the build tree, including when source
+# and build directories use different filesystem aliases (e.g. macOS /tmp).
+configure_file(src/npu_memory.ld ${CMAKE_CURRENT_BINARY_DIR}/npu_memory.ld COPYONLY)
+zephyr_linker_sources(SECTIONS ${CMAKE_CURRENT_BINARY_DIR}/npu_memory.ld)
+
+set(EXECUTORCH_DIR "${ZEPHYR_EXECUTORCH_MODULE_DIR}")
+file(MAKE_DIRECTORY "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_include_directories(app PRIVATE "${CMAKE_CURRENT_BINARY_DIR}/generated")
+target_sources(app PRIVATE src/main.cpp)
+target_link_libraries(app PRIVATE libexecutorch)
+if(NOT TARGET executorch_delegate_ethos_u)
+  message(FATAL_ERROR "Ethos-U delegate was not enabled; CPU-only execution is not the template target")
+endif()
+executorch_target_link_options_shared_lib(executorch_delegate_ethos_u)
+target_link_libraries(app PRIVATE executorch_delegate_ethos_u ethosu_core_driver)
+
+add_subdirectory(drivers/alif_media)
+add_subdirectory(drivers/alif_usb)
+if(CONFIG_FACE_USB OR CONFIG_FACE_DYNAMIC)
+  target_sources(app PRIVATE src/usb/bridge.c src/usb/protocol.c)
+  target_include_directories(app PRIVATE src/usb)
+endif()
+if(CONFIG_FACE_SDS OR CONFIG_FACE_DYNAMIC)
+  target_sources(app PRIVATE src/sds/client.c src/sds/usb.c)
+  target_include_directories(app PRIVATE src/sds)
+endif()
+set(FACE_MODEL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/models/face/generated"
+    CACHE PATH "Output of scripts/export_face.sh")
+foreach(required face_u85_256.pte face_model.h face_fixture.h fixture.rgb metadata.json)
+  if(NOT EXISTS "${FACE_MODEL_DIR}/${required}")
+    message(FATAL_ERROR "Run scripts/export_face.sh first; missing ${required}")
+  endif()
+  set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${FACE_MODEL_DIR}/${required}")
+endforeach()
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/config/ensemble_vela.ini")
+file(READ "${FACE_MODEL_DIR}/metadata.json" face_metadata)
+string(JSON face_target GET "${face_metadata}" target)
+string(JSON face_pte_hash GET "${face_metadata}" pte_sha256)
+string(JSON face_ini_hash GET "${face_metadata}" ini_sha256)
+set(check_executorch_source
+  "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_executorch_source.py"
+  "${EXECUTORCH_DIR}" "${FACE_MODEL_DIR}/metadata.json")
+execute_process(COMMAND ${check_executorch_source} RESULT_VARIABLE source_check)
+if(NOT source_check STREQUAL "0")
+  message(FATAL_ERROR "Could not validate the ExecuTorch checkout against the face export")
+endif()
+# A tracked edit in ExecuTorch may not trigger CMake reconfiguration.
+add_custom_target(face_check_executorch_source COMMAND ${check_executorch_source} VERBATIM)
+add_dependencies(app face_check_executorch_source)
+file(SHA256 "${FACE_MODEL_DIR}/face_u85_256.pte" actual_face_hash)
+file(SHA256 "${CMAKE_CURRENT_SOURCE_DIR}/config/ensemble_vela.ini" actual_ini_hash)
+if(NOT face_target STREQUAL "ethos-u85-256" OR
+   NOT face_pte_hash STREQUAL actual_face_hash OR
+   NOT face_ini_hash STREQUAL actual_ini_hash)
+  message(FATAL_ERROR "Face model target/hash/Alif INI mismatch; re-export")
+endif()
+foreach(artifact face_model.h face_fixture.h fixture.rgb)
+  string(JSON expected_hash ERROR_VARIABLE hash_error GET "${face_metadata}" artifact_sha256 "${artifact}")
+  file(SHA256 "${FACE_MODEL_DIR}/${artifact}" actual_hash)
+  if(hash_error OR NOT expected_hash STREQUAL actual_hash)
+    message(FATAL_ERROR "Face export integrity check failed for ${artifact}; rerun scripts/export_face.sh")
+  endif()
+endforeach()
+generate_inc_file_for_target(app "${FACE_MODEL_DIR}/face_u85_256.pte"
+  "${CMAKE_CURRENT_BINARY_DIR}/generated/face_model.inc")
+generate_inc_file_for_target(app "${FACE_MODEL_DIR}/fixture.rgb"
+  "${CMAKE_CURRENT_BINARY_DIR}/generated/face_fixture.inc")
+target_include_directories(app PRIVATE "${FACE_MODEL_DIR}" src/face)
+target_sources(app PRIVATE src/face/detector.cpp src/face/image.c src/face/pipeline.c
+  src/face/pipeline_control.c src/face/pipeline_render.c src/face/pipeline_status.c)

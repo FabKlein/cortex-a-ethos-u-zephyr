@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+description: |
+  Alif APSS media pixel dividers and MIPI supply/isolation setup. The second
+  register range is VBAT PWR_CTRL only. This always-on camera/display setup
+  preserves unrelated USB and auxiliary-supply controls.
+compatible: "alif,apss-media-clock"
+include: [base.yaml, clock-controller.yaml]
+properties:
+  reg:
+    required: true
+  reg-names:
+    required: true
+  parent:
+    type: phandle
+    required: true
+  "#clock-cells":
+    const: 1
+clock-cells:
+  - clkid

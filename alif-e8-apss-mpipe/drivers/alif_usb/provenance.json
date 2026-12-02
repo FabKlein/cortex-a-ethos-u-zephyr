@@ -1,0 +1,11 @@
+{
+  "repository": "https://github.com/alifsemi/zephyr_alif",
+  "revision": "60fc9bbef64c4705da4ba30de29b0db56ef4d872",
+  "original_sha256": {
+    "drivers/usb/udc/udc_dwc3.c": "db55f51aed9f954e0277ef30f01906075f20f82abe2f58035bc7c5f6535557a0",
+    "drivers/usb/udc/udc_dwc3.h": "dff08d959c84aeda0f7b566bae07cd60a93646fcf43c4cfd066dd8808ab8896a",
+    "drivers/usb/common/usb_dwc3_hw.h": "f474b4ee3926eca52347778cead2eec2b7d5a2cd51f0733d02733d8c4da22473",
+    "drivers/usb/udc/Kconfig.dwc3": "dc254651cdf569d3bd70a993b4d36678b98720aa87b55ca20fb9d95d9f7e4637",
+    "dts/bindings/usb/snps,dwc3.yaml": "a29d85791e42c0a0ea90e4cdab9a768d9fed20b367c425d3a8e5759a7ab28d59"
+  }
+}

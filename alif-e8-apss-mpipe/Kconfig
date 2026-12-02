@@ -1,0 +1,65 @@
+source "Kconfig.zephyr"
+
+choice FACE_TRANSPORT
+    prompt "Face pipeline transport"
+    default FACE_CAMERA
+config FACE_CAMERA
+    bool "Camera capture and LCD presentation"
+config FACE_USB
+    bool "Native USB reference video bridge"
+    select USB_DEVICE_STACK_NEXT
+    select CRC
+config FACE_SDS
+    bool "Native USB Arm SDS recording and playback"
+    select USB_DEVICE_STACK_NEXT
+config FACE_DYNAMIC
+    bool "Runtime camera/LCD, USB camera and Arm SDS"
+    select USB_DEVICE_STACK_NEXT
+    select CRC
+endchoice
+
+config FACE_USB_VID
+    hex "USB vendor ID (laboratory Zephyr sample only)"
+    default 0x2fe3
+    depends on FACE_USB || FACE_SDS || FACE_DYNAMIC
+config FACE_USB_PID
+    hex "USB product ID"
+    default 0x0009
+    depends on FACE_USB || FACE_SDS || FACE_DYNAMIC
+
+config FACE_DYNAMIC_SDS_PID
+    hex "SDS product ID for the runtime transport build"
+    default 0x000a
+    depends on FACE_DYNAMIC
+
+rsource "drivers/alif_usb/Kconfig.dwc3"
+
+config YOLO26_MEDIA
+    bool
+    default y if FACE_CAMERA || FACE_SDS || FACE_DYNAMIC
+    select VIDEO
+    select DISPLAY if FACE_CAMERA || FACE_DYNAMIC
+    select MIPI_DSI if FACE_CAMERA || FACE_DYNAMIC
+    select GPIO
+    select GPIO_HOGS
+    select I2C
+
+if FACE_CAMERA || FACE_SDS || FACE_DYNAMIC
+config VIDEO_BUFFER_POOL_HEAP_SIZE
+    default 0
+endif
+
+if FACE_CAMERA || FACE_DYNAMIC
+config DISPLAY_INIT_PRIORITY
+    default 80
+endif
+rsource "drivers/alif_media/Kconfig"
+
+config TEMPLATE_APSS_FPU
+    bool
+    default y if CPU_CORTEX_A32
+    select VFP_DP_D32_FP16_FMAC
+    select NEON
+    help
+      The upstream APSS definition omits the A32 FP/NEON capabilities.
+      Declare them here so FPU_SHARING saves all 32 D registers correctly.

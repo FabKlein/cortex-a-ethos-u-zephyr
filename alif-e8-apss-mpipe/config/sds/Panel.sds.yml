@@ -1,0 +1,10 @@
+sds:
+  name: Panel
+  description: Composed RGB565LE panel with pixelation and overlay
+  tick-frequency: 1000
+  content:
+    - image:
+        pixel_format: RGB565
+        width: 480
+        height: 800
+        stride_bytes: 960
