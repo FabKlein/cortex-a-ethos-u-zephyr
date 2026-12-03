@@ -6,6 +6,47 @@
 #include <stdlib.h>
 #include <string.h>
 
+static void check_packed_crop(uint16_t *raw, uint16_t *panel, uint8_t *rgb)
+{
+    uint16_t *crop = malloc(FACE_CROP_SIDE * FACE_CROP_SIDE * sizeof(*crop));
+    uint16_t *resized = malloc(FACE_SIDE * FACE_SIDE * sizeof(*resized));
+    uint16_t *expected_panel = calloc(PANEL_WIDTH * PANEL_HEIGHT, sizeof(*expected_panel));
+    uint8_t *expected_rgb = malloc(FACE_SIDE * FACE_SIDE * 3);
+    assert(crop && resized && expected_panel && expected_rgb);
+
+    /* Exercise independent channel carries and the first and last crop rows. */
+    uint32_t state = 1;
+    for (int i = 0; i < FACE_CAMERA_WIDTH * FACE_CROP_SIDE; ++i)
+    {
+        state = state * 1664525U + 1013904223U;
+        raw[i] = state >> 16;
+    }
+    for (int y = 0; y < FACE_CROP_SIDE; ++y)
+    {
+        memcpy(crop + y * FACE_CROP_SIDE, raw + y * FACE_CAMERA_WIDTH + FACE_CROP_X, FACE_CROP_SIDE * sizeof(*crop));
+    }
+    face_camera_to_panel(raw, expected_panel);
+    face_camera_to_rgb(raw, expected_rgb);
+    memset(panel, 0, PANEL_WIDTH * PANEL_HEIGHT * sizeof(*panel));
+    face_resize_packed_crop(crop, resized);
+    face_resized_to_rgb(resized, rgb);
+    face_resized_to_panel(resized, panel);
+    assert(!memcmp(panel, expected_panel, PANEL_WIDTH * PANEL_HEIGHT * sizeof(*panel)));
+    assert(!memcmp(rgb, expected_rgb, FACE_SIDE * FACE_SIDE * 3));
+
+    /* APSS samples directly from the strided camera frame. */
+    face_resize_camera_crop(raw, resized);
+    face_resized_to_rgb(resized, rgb);
+    face_resized_to_panel(resized, panel);
+    assert(!memcmp(panel, expected_panel, PANEL_WIDTH * PANEL_HEIGHT * sizeof(*panel)));
+    assert(!memcmp(rgb, expected_rgb, FACE_SIDE * FACE_SIDE * 3));
+
+    free(crop);
+    free(resized);
+    free(expected_panel);
+    free(expected_rgb);
+}
+
 int main(void)
 {
     uint16_t *raw = malloc(640 * 480 * sizeof(*raw));
@@ -78,8 +119,10 @@ int main(void)
         for (int x = 0; x < PANEL_WIDTH; ++x)
             if (x < VIEW_X || x >= VIEW_X + FACE_SIDE || y < VIEW_Y || y >= VIEW_Y + FACE_SIDE)
                 assert(panel[y * PANEL_WIDTH + x] == 0);
+    check_packed_crop(raw, panel, rgb);
     free(raw);
     free(panel);
     free(rgb);
-    puts("PASS: crop/RGB alignment, pixelation, overlay bounds/colour/confidence, black borders");
+    puts("PASS: packed-crop equivalence, crop/RGB alignment, pixelation, overlay bounds/colour/confidence, black "
+         "borders");
 }

@@ -9,9 +9,8 @@
     #include "client.h"
 #endif
 
-/* The pool owns these slots. A net_buf reference pins raw pixels; once a
- * worker drops that reference, it must use the saved sequence and session
- * to check that the slot still belongs to the same frame.
+/* A token pins the pixels owned by its slot. Once a worker drops it, the
+ * saved sequence and session identify any result still being computed.
  */
 struct frame_context
 {
@@ -20,10 +19,21 @@ struct frame_context
     uint32_t timeslot;
 #endif
     const uint16_t *raw;
+#if defined(CONFIG_FACE_PREPARED_LCD)
+    const uint16_t *resized;
+    const uint8_t *prepared_rgb;
+#endif
     bool valid;
     struct face_result result;
     struct k_sem ready;
 };
+
+#if defined(CONFIG_FACE_DMA_CROP)
+int face_dma_crop_init(void);
+int face_dma_crop(const uint16_t *raw);
+void face_dma_resize(uint16_t *resized);
+int face_dma_copy_to_panel(const uint16_t *resized, uint16_t *panel);
+#endif
 
 int face_graph_init(void);
 struct mpipe_element *face_graph(void);

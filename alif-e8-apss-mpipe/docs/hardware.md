@@ -63,8 +63,9 @@ With deployment authorized, run the programming command first:
   -CommandFile "$BUILD_DIR/jlink-package/flash.jlink"
 ```
 
-Wait for three explicit `Verify successful.` readbacks. After all three pass,
-boot Zephyr using the physical reset pin:
+Check the explicit `Verify successful.` readbacks against the package
+manifest. APSS packages have three images and RTSS-HP packages have two.
+After all readbacks pass, boot Zephyr using the physical reset pin:
 
 ```sh
 "$JLINK_EXE" -device AE822FA0E5597LS0_A32_0 -if SWD -speed 1000 \
@@ -72,9 +73,11 @@ boot Zephyr using the physical reset pin:
   -CommandFile debug/reset-pin.jlink
 ```
 
-The script pulses the physical reset pin for 100 ms to boot through Alif
-SE/BL32. Capture UART2 at 115200 8N1 through available MCP serial tools
-or the IDE's serial monitor. Expect the startup banner, a passing face fixture,
+The script pulses the physical reset pin for 100 ms. When switching from
+RTSS-HP to APSS, select `AE822FA0E5597LS0_M55_HP` for this command so J-Link
+can attach to the running core before the reset. Capture UART2 at 115200 8N1
+through available MCP serial tools or the IDE's serial monitor. Expect the
+startup banner, a passing face fixture,
 and rising U85 completions once frames are processed. Save the package, ELF,
 and PTE hashes and the startup output for each deployment.
 

@@ -41,5 +41,85 @@ and one for the ATOC. For reset, use the same reset-pin script with the
 
 The UART banner identifies `RTSS-HP`. Check for `face fixture: ... PASS`,
 `mpipe mode lcd result=0`, and advancing LCD and U85 frame counters before
-trying USB camera or SDS. For debugging, use an M55_HP launch with the
-RTSS-HP ELF. The APSS launch configures an A32 register description.
+trying USB camera or SDS.
+
+## Debug
+
+With RTSS-HP firmware flashed, select **Alif E8 RTSS-HP mpipe GDB attach** in
+VS Code. It loads symbols from `build-rtss-hp/zephyr/zephyr.elf` and uses
+the Cortex-M55 register description supplied by J-Link. It attaches to the
+existing firmware and initially pauses execution. Press Continue to resume
+the demo. The debugger paths and probe serial use the same
+[workspace settings](hardware.md#attach-the-matching-elf) as APSS.
+
+For CPU profiling, see [recording and extracting a Zephyr perf capture](rtss-hp-perf.md).
+
+## DMA crop experiment
+
+```sh
+sh scripts/build_rtss_hp_dma_crop.sh
+```
+
+For packaging and programming, use `build-rtss-hp-dma-crop` as the build
+directory with the RTSS-HP procedure above. Select **Alif E8 RTSS-HP DMA crop
+GDB attach** in VS Code to load the matching ELF.
+
+[![LCD data path on A32 and M55, showing DMA transfers, SRAM buffers, and M55 DTCM](images/lcd-data-path.svg)](images/lcd-data-path.svg)
+
+DMA1 channel 0 skips the unused columns when it copies each camera row. It
+writes through the HP DTCM global alias at `0x50800000`. The M55 reads the
+crop through its local DTCM mapping. The firmware checks the first packed
+crop against all 480 source rows. In LCD mode the source returns the raw
+buffer immediately after this copy and prepares the resized image and its
+RGB model input in one of three SRAM0 slots. The LCD
+and detector share ownership of that prepared frame. The LCD graph negotiates
+416 × 416 RGB565 on its pads. The M55 resize uses eight RGB565 pixels per
+vector when the compiler advertises integer MVE through `__ARM_FEATURE_MVE`.
+The [A32 performance build](runtime-modes.md#build-and-connect) uses Neon to
+resize directly from the strided camera buffer in SRAM1.
+
+The source runs below the inference and preview workers. It can resize and
+convert frame N+1 while the detector waits for U85 to finish frame N. The
+detector still quantizes and submits one input per invocation. This build
+reserves 450 KiB of DTCM for the packed crop. The debugger counters
+`lcd_raw_returned` and `lcd_prepared_during_inference` track early buffer
+returns and frames prepared while the detector is in flight.
+
+In LCD mode the camera driver keeps the same capture buffer and immediately
+rearms it when a snapshot completes less than 60 ms after the last delivered
+frame. The sensor's roughly 40 ms period gives the preview one frame every
+80 ms. USB and SDS use their existing frame admission paths.
+
+Before arming a paced RGB565 capture, the driver marks 13 rows in the raw
+buffer. If a marker remains after CPI signals completion, the driver retries
+with the same buffer. This samples the camera's writes and can hold the
+previous frame for an extra sensor period.
+
+Normal LCD frames clear just the changing status area. A waiting frame
+clears the full buffer. In the LCD copy comparison, CPU and DMA row copies
+took about 0.53 ms and 0.46 ms respectively, including the DMA cache clean.
+The full framebuffer clear took about 1.08 ms on the M55.
+
+Face pixelation uses Helium to sum and fill RGB565 blocks when integer MVE
+is available. Predicated loads and stores handle clipped blocks at the
+right edge. The DK-E8 measured a median of 0.32 ms per face region with
+Helium and 1.47 ms with the scalar kernel over 32 paired samples.
+
+The default LCD path uses CPU row copies. Pass `-DCONFIG_FACE_DMA_LCD=y` to
+the build script to compare it with DMA1 channel 0. The preview worker cleans the
+resized RGB565 buffer in SRAM0, then DMA1 copies it into the panel viewport
+in SRAM1. The firmware checks all rows of the first DMA copy before scanout.
+
+### 20 FPS LCD configuration
+
+```sh
+sh scripts/build_rtss_hp_dma_crop.sh -DCONFIG_FACE_CAMERA_20FPS=y
+```
+
+This sets a 50 ms MT9M114 sensor period and lets the LCD accept every
+complete snapshot. Inspect `sensor_vsync_period_us`, `incomplete_snapshots`
+and `face_status.display_fps_milli` to compare sensor sync with delivered
+preview. On the DK-E8 this configuration delivered about 20 LCD FPS once
+the source could return the raw buffer before resize and prepare the next
+frame during inference. Use
+`-DCONFIG_FACE_CAMERA_20FPS=n` to rebuild with the original pacing.

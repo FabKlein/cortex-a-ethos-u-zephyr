@@ -13,3 +13,12 @@ SECTION_DATA_PROLOGUE(.alif_media, (NOLOAD),)
     KEEP(*(.alif_media))
     KEEP(*(.alif_media.*))
 } GROUP_LINK_IN(SRAM1)
+
+#ifdef CONFIG_FACE_DMA_CROP
+/* DMA1 uses the HP global alias to write this CPU-local scratch buffer. */
+SECTION_DATA_PROLOGUE(.face_dtcm, (NOLOAD),)
+{
+    . = ALIGN(64);
+    KEEP(*(.face_dtcm))
+} GROUP_LINK_IN(DTCM)
+#endif

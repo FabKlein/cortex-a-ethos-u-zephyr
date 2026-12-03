@@ -150,6 +150,11 @@ size_t fourcc_to_plane_size(uint32_t fourcc, uint8_t plane_id, size_t buffer_siz
 int fourcc_to_numplanes(uint32_t fourcc);
 unsigned int pix_fmt_bpp(uint32_t fourcc);
 
+/* Set the minimum time between delivered snapshots before starting capture.
+ * Zero delivers every completed snapshot.
+ */
+void alif_cam_set_min_frame_interval(const struct device *dev, uint32_t interval_ms);
+
 #ifdef __cplusplus
 }
 #endif

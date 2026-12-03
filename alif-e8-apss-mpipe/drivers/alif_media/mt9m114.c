@@ -92,6 +92,20 @@ struct mt9m114_reg
     uint32_t value;
 };
 
+#if defined(CONFIG_FACE_CAMERA_20FPS)
+    /* DK-E8 supplies 20 MHz XVCLK. The pack PLL yields a 40 MHz pixel clock.
+     * Keep the 1590-pixel line timing and lengthen vertical blanking:
+     * 1258 lines * 1590 pixels / 40 MHz = 50.006 ms.
+     */
+    #define MT9M114_VGA_PIXEL_CLOCK 40000000U
+    #define MT9M114_VGA_FRAME_LINES 1258U
+    #define MT9M114_VGA_AE_RATE (20U * 256U)
+#else
+    #define MT9M114_VGA_PIXEL_CLOCK 0x02dc6c00U
+    #define MT9M114_VGA_FRAME_LINES 0x03eeU
+    #define MT9M114_VGA_AE_RATE 0x1e02U
+#endif
+
 #include "mt9m114_pack.h"
 
 #define MT9M114_VIDEO_FORMAT_CAP(width, height, format)                                                                \

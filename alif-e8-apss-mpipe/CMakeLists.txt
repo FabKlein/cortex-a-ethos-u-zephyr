@@ -76,3 +76,7 @@ generate_inc_file_for_target(app "${FACE_MODEL_DIR}/fixture.rgb"
 target_include_directories(app PRIVATE "${FACE_MODEL_DIR}" src/face)
 target_sources(app PRIVATE src/face/detector.cpp src/face/image.c src/face/pipeline.c
   src/face/pipeline_control.c src/face/pipeline_render.c src/face/pipeline_status.c)
+
+if(CONFIG_FACE_DMA_CROP)
+  target_sources(app PRIVATE src/face/dma_crop.c)
+endif()

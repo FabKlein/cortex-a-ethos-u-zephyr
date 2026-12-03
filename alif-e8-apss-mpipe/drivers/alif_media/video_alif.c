@@ -9,6 +9,7 @@
 #include <zephyr/drivers/pinctrl.h>
 #include <zephyr/drivers/video.h>
 #include <zephyr/kernel.h>
+#include <zephyr/sys/barrier.h>
 #include <zephyr/sys/device_mmio.h>
 
 #include "apss_dma.h"
@@ -263,6 +264,55 @@ static inline void hw_cam_soft_reset(uintptr_t regs)
     sys_write32(0, regs + CAM_CTRL);
 }
 
+#if defined(CONFIG_FACE_PREPARED_LCD)
+    /* CPI can signal STOP while the snapshot still contains pixels from the
+     * previous use of its SRAM1 buffer. Look for unwritten rows before handing
+     * the buffer to the preview, which would otherwise show an older image.
+     */
+    #define CAPTURE_MARKER_ROW_STEPS 12U
+static const uint32_t capture_marker[] = {0x55aa32c7U, 0x8ce155aaU};
+static volatile uint32_t incomplete_snapshots;
+
+static bool check_snapshot_writes(const struct video_cam_config *config, const struct video_cam_data *data)
+{
+    const struct video_format *format = &data->current_format;
+    return config->capture_mode == CPI_CAPTURE_MODE_SNAPSHOT && data->min_frame_interval_ms &&
+        format->pixelformat == VIDEO_PIX_FMT_RGB565 && format->height && format->pitch >= 16 &&
+        (format->pitch % 8 == 0);
+}
+
+static uintptr_t marker_address(const struct video_cam_data *data, unsigned index)
+{
+    const struct video_format *format = &data->current_format;
+    const unsigned row = index * (format->height - 1) / CAPTURE_MARKER_ROW_STEPS;
+    return data->curr_vid_buf + row * format->pitch + (format->pitch / 2U & ~7U);
+}
+
+static void mark_snapshot_buffer(const struct video_cam_data *data)
+{
+    for (unsigned i = 0; i <= CAPTURE_MARKER_ROW_STEPS; ++i)
+    {
+        const uintptr_t addr = marker_address(data, i);
+        sys_write32(capture_marker[0], addr);
+        sys_write32(capture_marker[1], addr + 4);
+    }
+    barrier_dmem_fence_full();
+}
+
+static bool snapshot_incomplete(const struct video_cam_data *data)
+{
+    for (unsigned i = 0; i <= CAPTURE_MARKER_ROW_STEPS; ++i)
+    {
+        const uintptr_t addr = marker_address(data, i);
+        if (sys_read32(addr) == capture_marker[0] && sys_read32(addr + 4) == capture_marker[1])
+        {
+            return true;
+        }
+    }
+    return false;
+}
+#endif
+
 static inline void hw_cam_start_video_capture(const struct device *dev)
 {
     const struct video_cam_config *config = dev->config;
@@ -276,6 +326,13 @@ static inline void hw_cam_start_video_capture(const struct device *dev)
     {
         sys_write32(local_to_global(UINT_TO_POINTER(data->curr_vid_buf)), regs + CAM_FRAME_ADDR);
     }
+
+#if defined(CONFIG_FACE_PREPARED_LCD)
+    if (config->axi_bus_ep && check_snapshot_writes(config, data))
+    {
+        mark_snapshot_buffer(data);
+    }
+#endif
 
     /* Start video capture. */
     if (config->capture_mode == CPI_CAPTURE_MODE_SNAPSHOT)
@@ -408,6 +465,26 @@ static void alif_cam_work_helper(const struct device *dev)
             goto done;
         }
 
+        const uint32_t now = k_uptime_get_32();
+        bool retry = config->capture_mode == CPI_CAPTURE_MODE_SNAPSHOT &&
+            now - data->last_delivered_ms < data->min_frame_interval_ms;
+#if defined(CONFIG_FACE_PREPARED_LCD)
+        if (check_snapshot_writes(config, data) && snapshot_incomplete(data))
+        {
+            ++incomplete_snapshots;
+            retry = true;
+        }
+#endif
+        if (retry)
+        {
+            /* The buffer is still owned by CPI. Rearm it here so the next
+             * sensor frame can be captured without a thread returning it.
+             */
+            hw_cam_start_video_capture(dev);
+            k_spin_unlock(&data->capture_lock, key);
+            return;
+        }
+
         /* Move completed buffer from IN-FIFO to OUT-FIFO. */
         vbuf = k_fifo_get(&data->fifo_in, K_NO_WAIT);
         if (!vbuf)
@@ -421,7 +498,8 @@ static void alif_cam_work_helper(const struct device *dev)
         }
 
         /* Update the last-update timestamp of buffer. */
-        vbuf->timestamp = k_uptime_get_32();
+        vbuf->timestamp = now;
+        data->last_delivered_ms = now;
 
         /* Move finished buffer to OUT-FIFO. */
         k_fifo_put(&data->fifo_out, vbuf);
@@ -609,12 +687,18 @@ static int alif_cam_stream_start(const struct device *dev)
         return -EIO;
     }
 
+    data->last_delivered_ms = k_uptime_get_32() - data->min_frame_interval_ms;
+    data->is_streaming = true;
     hw_cam_start_video_capture(dev);
     LOG_DBG("Stream started");
 
-    data->is_streaming = true;
-
     return 0;
+}
+
+void alif_cam_set_min_frame_interval(const struct device *dev, uint32_t interval_ms)
+{
+    struct video_cam_data *data = dev->data;
+    data->min_frame_interval_ms = interval_ms;
 }
 
 static int alif_cam_stream_stop(const struct device *dev)
@@ -795,6 +879,11 @@ static int alif_cam_enqueue(const struct device *dev, struct video_buffer *buf)
     }
 
     to_read = data->current_format.pitch * data->current_format.height;
+    if (to_read > buf->size)
+    {
+        LOG_ERR("Capture buffer too small: %u bytes, need %u", buf->size, to_read);
+        return -ENOBUFS;
+    }
     buf->bytesused = to_read;
 
     /* Finish cache maintenance before publishing the buffer to DMA. */
@@ -887,6 +976,12 @@ static DEVICE_API(video, cam_driver_api) = {
 #endif
 };
 
+#if defined(CONFIG_FACE_CAMERA_20FPS)
+/* Debugger readings compare the sensor sync period with delivered LCD FPS. */
+static volatile uint32_t sensor_vsync_count, sensor_vsync_period_us;
+static uint32_t sensor_vsync_cycle;
+#endif
+
 static void alif_video_cam_isr(const struct device *dev)
 {
     static bool is_not_corrupted_frame = true;
@@ -907,6 +1002,15 @@ static void alif_video_cam_isr(const struct device *dev)
 
     if (int_st & INTR_VSYNC)
     {
+#if defined(CONFIG_FACE_CAMERA_20FPS)
+        const uint32_t now = k_cycle_get_32();
+        if (sensor_vsync_count)
+        {
+            sensor_vsync_period_us = k_cyc_to_us_floor32(now - sensor_vsync_cycle);
+        }
+        sensor_vsync_cycle = now;
+        ++sensor_vsync_count;
+#endif
         LOG_DBG("V-SYNC detected.");
     }
 

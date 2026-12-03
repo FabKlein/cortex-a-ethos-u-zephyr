@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="1018" viewBox="0 0 1200 1018"
+     role="img" aria-labelledby="title desc">
+  <title id="title">Alif E8 LCD data path on Cortex-A32 and Cortex-M55</title>
+  <desc id="desc">Camera DMA fills two 640 by 480 RGB565 buffers in non-cacheable SRAM1. The A32 uses Neon to resize directly from SRAM1 into cacheable SRAM0 before returning the raw buffer. The M55 uses DMA1 to pack a 480 by 480 center crop into DTCM, returns the raw buffer immediately, then uses Helium to resize into SRAM0. Both builds keep the resized image and RGB model input in three prepared slots. The CPU quantizes and stages the model input for the U85 in SRAM1. The preview uses the same frame's face boxes to pixelate and annotate the LCD back buffer. CDC200 swaps buffers at vertical blank and scans out through MIPI DSI. The M55 optionally uses DMA1 for the preview copy.</desc>
+  <style>
+    text { font-family: system-ui, sans-serif; fill: #182944; }
+    .heading { font-size: 34px; font-weight: 750; }
+    .section { font-size: 25px; font-weight: 750; }
+    .label { font-size: 18px; font-weight: 700; }
+    .body { font-size: 16px; fill: #405472; }
+    .small { font-size: 14px; fill: #405472; }
+    .dma-label { font-size: 15px; font-weight: 700; fill: #075e8c; }
+    .return-label { font-size: 14px; fill: #53647a; }
+    .panel { fill: #f2f6fc; stroke: #ccd8e8; }
+    .box { fill: #fff; stroke: #a8b8cd; }
+    .sram1 { fill: #e0f4ef; stroke: #78b7aa; }
+    .sram0 { fill: #e5efff; stroke: #8dadd6; }
+    .dtcm { fill: #f0eaff; stroke: #a998d0; }
+    .flow, .branch, .dma, .return { fill: none; stroke-width: 2; stroke-linejoin: round; }
+    .flow, .branch { stroke: #526780; }
+    .flow { marker-end: url(#flow-head); }
+    .dma { stroke: #0779aa; marker-end: url(#dma-head); }
+    .return { stroke: #687c95; stroke-dasharray: 5 5; marker-end: url(#return-head); }
+  </style>
+  <defs>
+    <marker id="flow-head" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 7 3.5 0 7Z" fill="#526780"/>
+    </marker>
+    <marker id="dma-head" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 7 3.5 0 7Z" fill="#0779aa"/>
+    </marker>
+    <marker id="return-head" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 7 3.5 0 7Z" fill="#687c95"/>
+    </marker>
+
+    <g id="camera">
+      <rect class="box" x="132" y="96" width="288" height="42" rx="9"/>
+      <text class="label" x="276" y="123" text-anchor="middle">MT9M114 camera</text>
+      <path class="dma" d="M276 138V179"/>
+      <text class="dma-label" x="290" y="164">CPI capture DMA</text>
+      <rect class="sram1" x="132" y="180" width="288" height="71" rx="10"/>
+      <text class="label" x="276" y="208" text-anchor="middle">Raw buffers · SRAM1</text>
+      <text class="body" x="276" y="232" text-anchor="middle">2 buffers · 640 × 480 RGB565</text>
+    </g>
+
+    <g id="consumers">
+      <rect class="sram0" x="115" y="467" width="322" height="92" rx="10"/>
+      <text class="label" x="276" y="493" text-anchor="middle">Prepared frames · SRAM0</text>
+      <text class="body" x="276" y="518" text-anchor="middle">3 slots · 416 × 416 pixels each</text>
+      <text class="body" x="276" y="541" text-anchor="middle">RGB565 for LCD · RGB888 for model input</text>
+
+      <path class="branch" d="M276 559V582"/>
+      <path class="flow" d="M276 582H131V636"/>
+      <path class="flow" d="M276 582H420V636"/>
+      <text class="small" x="143" y="608">CPU quantizes</text>
+      <text class="small" x="143" y="626">and stages input</text>
+      <text class="small" x="431" y="615">CPU row copy</text>
+
+      <rect class="sram1" x="26" y="638" width="210" height="88" rx="10"/>
+      <text class="label" x="131" y="666" text-anchor="middle">Ethos-U85</text>
+      <text class="body" x="131" y="691" text-anchor="middle">Tensor arena in SRAM1</text>
+      <text class="small" x="131" y="713" text-anchor="middle">Inference for this frame</text>
+
+      <path class="flow" d="M236 702H314"/>
+      <text class="small" x="276" y="676" text-anchor="middle">Face</text>
+      <text class="small" x="276" y="694" text-anchor="middle">boxes</text>
+
+      <rect class="sram1" x="316" y="638" width="208" height="88" rx="10"/>
+      <text class="label" x="420" y="666" text-anchor="middle">LCD buffers · SRAM1</text>
+      <text class="body" x="420" y="691" text-anchor="middle">2 × 480 × 800 RGB565</text>
+      <text class="small" x="420" y="713" text-anchor="middle">CPU mosaics and overlays</text>
+
+      <path class="flow" d="M420 726V769"/>
+      <text class="small" x="433" y="751">VBlank swap</text>
+      <rect class="box" x="316" y="770" width="208" height="45" rx="9"/>
+      <text class="body" x="420" y="798" text-anchor="middle">CDC200 → MIPI DSI → LCD</text>
+    </g>
+  </defs>
+
+  <rect width="1200" height="1018" fill="#f8fbff"/>
+  <text class="heading" x="32" y="52">Alif E8 camera-to-LCD data path</text>
+  <text class="body" x="32" y="82">The source can prepare the next frame while the U85 runs inference on the current frame.</text>
+
+  <g transform="translate(32 102)">
+    <rect class="panel" width="552" height="837" rx="16"/>
+    <text class="section" x="23" y="41">Cortex-A32 · APSS</text>
+    <text class="body" x="23" y="67">Neon reads the strided camera frame directly</text>
+    <use href="#camera"/>
+
+    <path class="flow" d="M276 251V320"/>
+    <rect class="box" x="132" y="321" width="288" height="78" rx="10"/>
+    <text class="label" x="276" y="352" text-anchor="middle">Neon resize</text>
+    <text class="body" x="276" y="378" text-anchor="middle">One scratch row in cacheable SRAM0</text>
+    <path class="flow" d="M276 399V466"/>
+    <text class="small" x="290" y="447">Neon RGB expansion</text>
+
+    <path class="return" d="M420 390H524V226H423"/>
+    <text class="return-label" x="472" y="301" text-anchor="middle">Return raw</text>
+    <text class="return-label" x="472" y="320" text-anchor="middle">after resize</text>
+    <use href="#consumers"/>
+  </g>
+
+  <g transform="translate(616 102)">
+    <rect class="panel" width="552" height="837" rx="16"/>
+    <text class="section" x="23" y="41">Cortex-M55 · RTSS-HP</text>
+    <text class="body" x="23" y="67">DMA1 stages the center crop in local DTCM</text>
+    <use href="#camera"/>
+
+    <path class="dma" d="M276 251V320"/>
+    <text class="dma-label" x="290" y="282">DMA1 strided copy</text>
+    <text class="small" x="290" y="303">Skips unused columns</text>
+    <rect class="dtcm" x="132" y="321" width="288" height="78" rx="10"/>
+    <text class="label" x="276" y="352" text-anchor="middle">Packed crop · HP DTCM</text>
+    <text class="body" x="276" y="378" text-anchor="middle">480 × 480 RGB565 · 450 KiB</text>
+    <path class="flow" d="M276 399V466"/>
+    <text class="small" x="290" y="427">Helium resize</text>
+    <text class="small" x="290" y="447">M55 RGB expansion</text>
+
+    <path class="return" d="M420 350H524V226H423"/>
+    <text class="return-label" x="472" y="273" text-anchor="middle">Return raw</text>
+    <text class="return-label" x="472" y="292" text-anchor="middle">after DMA</text>
+    <use href="#consumers"/>
+  </g>
+
+  <rect class="sram1" x="33" y="954" width="19" height="16" rx="3"/>
+  <text class="small" x="61" y="967">Non-cacheable SRAM1</text>
+  <rect class="sram0" x="247" y="954" width="19" height="16" rx="3"/>
+  <text class="small" x="275" y="967">Cacheable SRAM0</text>
+  <rect class="dtcm" x="433" y="954" width="19" height="16" rx="3"/>
+  <text class="small" x="461" y="967">M55 data TCM</text>
+  <path class="dma" d="M602 962H635"/>
+  <text class="small" x="646" y="967">DMA transfer</text>
+  <path class="return" d="M776 962H809"/>
+  <text class="small" x="820" y="967">Camera buffer ownership</text>
+  <text class="small" x="33" y="996">M55 option · CONFIG_FACE_DMA_LCD=y cleans the SRAM0 viewport source and uses DMA1 for the LCD row copy.</text>
+</svg>

@@ -70,3 +70,41 @@ config TEMPLATE_APSS_FPU
     help
       The upstream APSS definition omits the A32 FP/NEON capabilities.
       Declare them here so FPU_SHARING saves all 32 D registers correctly.
+
+config FACE_PERF_AUTORECORD
+    bool "Capture a startup LCD profile for debugger extraction"
+    depends on PROFILING_PERF && FACE_DYNAMIC && SHELL_BACKEND_SERIAL
+    help
+      Record one bounded CPU profile after the first LCD frames. The
+      debugger can retrieve the samples without sending them over UART.
+
+config FACE_DMA_CROP
+    bool "Stage and resize one shared crop using RTSS-HP DMA1"
+    depends on SOC_AE822FA0E5597LS0_RTSS_HP && FACE_DYNAMIC
+    help
+      Experimental. Uses DMA1 channel 0 to copy the RGB565 center crop
+      into HP DTCM and publishes a single resized crop into the frame token.
+
+config FACE_DMA_LCD
+    bool "Copy the resized LCD viewport with RTSS-HP DMA1"
+    depends on FACE_DMA_CROP
+    help
+      Enable the experimental strided DMA copy into the LCD back buffer.
+      The default uses CPU row copies and clears only the changing status area.
+
+config FACE_APSS_FAST_LCD
+    bool "Prepare APSS LCD frames independently of capture buffers"
+    depends on CPU_CORTEX_A32 && FACE_DYNAMIC
+    help
+      Share one resized crop between the detector and LCD and return the
+      camera buffer before preparing the RGB model input.
+
+config FACE_PREPARED_LCD
+    def_bool FACE_DMA_CROP || FACE_APSS_FAST_LCD
+
+config FACE_CAMERA_20FPS
+    bool "Try the DK-E8 camera at 20 FPS"
+    depends on FACE_PREPARED_LCD
+    help
+      Use a 50 ms sensor period and allow the LCD route to accept every
+      complete capture. This changes the live sensor timing for this build.

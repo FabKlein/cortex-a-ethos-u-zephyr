@@ -15,11 +15,11 @@
     #include <zephyr/sys/barrier.h>
 #endif
 
-/* The preview worker carries the raw token through all three stages:
+/* The preview worker carries the input token through all three stages:
  *
- * raw + matching result --> pixelate into back buffer --> overlay --> present
+ * pixels + matching result --> pixelate into back buffer --> overlay --> present
  *                                                                      |
- *                                                      release raw token
+ *                                                      release input token
  *
  * The LCD path waits for the reload interrupt before reusing the front buffer.
  * USB and SDS finish reading the back buffer before the next render begins.
@@ -42,6 +42,13 @@ back = {.fb_addr = (uint8_t *)panel_back, .fb_size = sizeof(panel_back)};
 static struct face_result rendered_result;
 static bool rendered_valid;
 static bool display_valid = true;
+
+enum
+{
+    DETECTOR_STATUS_Y = 662,
+    PIPELINE_STATUS_Y = 692,
+    STATUS_TEXT_HEIGHT = 14
+};
 
 static int wait_for_detections(struct frame_context *context)
 {
@@ -87,10 +94,33 @@ int face_blur_frame(struct mpipe_pad *pad, struct net_buf *in, struct net_buf **
     rendered_result = result;
     rendered_valid = valid && (!face_lcd_mode() || age <= 500);
     uint16_t *panel = (uint16_t *)back.fb_addr;
-    memset(panel, 0, back.fb_size);
     if (rendered_valid)
     {
+#if defined(CONFIG_FACE_PREPARED_LCD)
+        const bool lcd_mode = face_lcd_mode();
+        if (!lcd_mode)
+        {
+            memset(panel, 0, back.fb_size);
+        }
+    #if defined(CONFIG_FACE_DMA_LCD)
+        if (lcd_mode)
+        {
+            ret = face_dma_copy_to_panel(context->resized, panel);
+            if (ret)
+            {
+                net_buf_unref(in);
+                return ret;
+            }
+        }
+        else
+    #endif
+        {
+            face_resized_to_panel(context->resized, panel);
+        }
+#else
+        memset(panel, 0, back.fb_size);
         face_camera_to_panel(context->raw, panel);
+#endif
         for (unsigned i = 0; i < result.count; ++i)
         {
             face_pixelate(panel, &result.boxes[i]);
@@ -99,10 +129,11 @@ int face_blur_frame(struct mpipe_pad *pad, struct net_buf *in, struct net_buf **
     }
     else
     {
+        memset(panel, 0, back.fb_size);
         FACE_STATUS_UPDATE(++face_status.stale);
         face_text(panel, 42, 390, "WAITING FOR DETECTOR");
     }
-    /* Preserve the immutable raw token; subsequent stages run on this same
+    /* Preserve the immutable input token; subsequent stages run on this same
      * worker and render/commit the private back buffer. */
     *out = in;
     return 0;
@@ -131,22 +162,33 @@ int face_overlay_frame(struct mpipe_pad *pad, struct net_buf *in, struct net_buf
     char text[40];
     face_text(panel, 36, 46, "MPIPE FACE PRIVACY");
     face_text(panel, 36, 76, "YOLO26N EXECUTORCH U85");
+#if defined(CONFIG_FACE_PREPARED_LCD)
+    if (face_lcd_mode() && rendered_valid)
+    {
+        /* The preview copy replaces old face marks. Clear the changing
+         * status text separately so shorter numbers leave no stale glyphs.
+         */
+        memset(panel + DETECTOR_STATUS_Y * PANEL_WIDTH,
+               0,
+               (PIPELINE_STATUS_Y + STATUS_TEXT_HEIGHT - DETECTOR_STATUS_Y) * PANEL_WIDTH * sizeof(*panel));
+    }
+#endif
     snprintf(text,
              sizeof(text),
              "FACES %u  DETECT %u MS",
              rendered_valid ? rendered_result.count : 0,
              rendered_valid ? rendered_result.elapsed_us / 1000 : 0);
-    face_text(panel, 36, 662, text);
+    face_text(panel, 36, DETECTOR_STATUS_Y, text);
     struct face_pipeline_status status = face_status_snapshot();
     snprintf(text,
              sizeof(text),
              (face_lcd_mode() ? "LCD %u FPS  CPU %d%%" : "USB %u FPS  CPU %d%%"),
              status.display_fps_milli / 1000,
              status.cpu_permille / 10);
-    face_text(panel, 36, 692, text);
-    /* The raw token remains immutable across the tee. This transform renders
+    face_text(panel, 36, PIPELINE_STATUS_Y, text);
+    /* The input token remains immutable across the tee. This transform renders
      * into a private back buffer; the following sink only commits that render.
-     * The pads still describe the raw input, not a fictitious RGB conversion. */
+     * Pad caps describe the pixels owned by the input token. */
     *out = in;
     return 0;
 }
@@ -258,6 +300,12 @@ int face_lcd_init(void)
     struct display_buffer_descriptor desc = {
         .buf_size = FACE_SIDE * FACE_SIDE * 2, .width = FACE_SIDE, .height = FACE_SIDE, .pitch = FACE_SIDE};
     int ret = display_write(lcd, VIEW_X, VIEW_Y, &desc, panel_back);
+    #if defined(CONFIG_FACE_PREPARED_LCD)
+    /* The startup bars used panel_back as packed scratch. Establish black
+     * margins on that buffer before using it as the first render target.
+     */
+    memset(panel_back, 0, sizeof(panel_back));
+    #endif
     if (!ret)
         ret = dsi_dw_set_mode(DEVICE_DT_GET(DT_NODELABEL(mipi_dsi)), DSI_DW_VIDEO_MODE);
     if (!ret)

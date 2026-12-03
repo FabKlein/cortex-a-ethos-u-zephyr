@@ -3,8 +3,10 @@
 This page describes the default camera/LCD build. The separate
 [USB transport](usb-video.md) uses the same eight-element graph with USB source
 and sink adapters, one raw frame in flight, non-leaky queues, and cancelable
-exact-frame inference waits without the camera age cutoff. Transport selection
-is at build time; READY/PAUSED/PLAYING does not switch source or sink mode.
+exact-frame inference waits without the camera age cutoff. The runtime build
+also supports switching routes through the shell. The prepared LCD paths have
+their own buffer lifetimes and 416 × 416 caps. See the [A32 and M55 data path
+diagram](images/lcd-data-path.svg) and the [runtime build options](runtime-modes.md).
 
 ## Build
 
@@ -115,8 +117,9 @@ The camera/LCD build uses two capture buffers (1,228,800 bytes), two panels
 scratch (1,252,544 bytes) in 4 MiB of SRAM1. Check the build report for current
 usage and keep the capture pool at two buffers.
 Method allocators, RGB/int8 staging and mpipe metadata stay cacheable.
-CPU reads of DMA memory and LCD writes remain non-cacheable; optimization was
-deferred. No extra per-frame checksum scan is performed.
+In the default build, the CPU reads the capture and writes the LCD buffers
+through non-cacheable SRAM1. The prepared LCD builds keep their three resized
+frames and RGB inputs in cacheable SRAM0.
 
 ## Camera/LCD acceptance
 

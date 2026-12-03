@@ -135,6 +135,8 @@ struct video_cam_data
     const struct device *dev;
 
     uint32_t curr_vid_buf;
+    uint32_t min_frame_interval_ms;
+    uint32_t last_delivered_ms;
 
     struct k_fifo fifo_in;
     struct k_fifo fifo_out;

@@ -15,6 +15,21 @@ standalone camera/LCD, reference-video USB, and SDS builds are also available.
    the native USB cable for host video or SDS. Open the J-Link serial port
    at 115200 baud, 8N1.
 
+For the Cortex-A32 LCD performance configuration, build with:
+
+```sh
+sh scripts/build_dynamic.sh -DCONFIG_FACE_APSS_FAST_LCD=y -DCONFIG_FACE_CAMERA_20FPS=y
+```
+
+The source uses Neon to resize the strided camera image into a private SRAM0
+slot, returns the raw buffer to the camera, then prepares the RGB model
+input. The detector and preview share the prepared slot. Neon also handles
+face pixelation. On the DK-E8 this configuration delivered about 20 LCD FPS
+with the same U85 model. Set both options to `n` to rebuild the original
+runtime configuration in an existing build directory.
+
+[![LCD data path on A32 and M55, showing DMA transfers, SRAM buffers, and M55 DTCM](images/lcd-data-path.svg)](images/lcd-data-path.svg)
+
 ## Choose a route
 
 Type one of these commands in the Zephyr shell:

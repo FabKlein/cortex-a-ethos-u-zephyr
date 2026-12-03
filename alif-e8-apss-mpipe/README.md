@@ -48,12 +48,16 @@ routes. The USB device re-enumerates when the protocol changes.
 | [Python USB reference playback](docs/usb-video.md) | `sh scripts/build_usb.sh` | `build-usb/zephyr/zephyr.elf` |
 | [Standalone SDS](docs/sds.md) | `sh scripts/build_sds.sh` | `build-sds/zephyr/zephyr.elf` |
 
-The checked-in VS Code launch uses the runtime build's ELF for all its routes.
+The APSS VS Code launch uses the runtime build's ELF for all its routes.
 See [debug setup](docs/hardware.md#attach-the-matching-elf) for standalone builds
 and the [firmware-to-host SDS diagrams](docs/sds.md#firmware-and-host-data-flow).
 
 The same runtime demo can also be built for the DK-E8's
-[Cortex-M55 RTSS-HP core](docs/rtss-hp.md).
+[Cortex-M55 RTSS-HP core](docs/rtss-hp.md). The optional
+[A32](docs/runtime-modes.md#build-and-connect) and
+[M55](docs/rtss-hp.md#20-fps-lcd-configuration) LCD builds reached about
+20 FPS on the board. The [data path diagram](docs/images/lcd-data-path.svg)
+shows the buffer ownership and memory layout on both cores.
 
 ## Licensing
 
