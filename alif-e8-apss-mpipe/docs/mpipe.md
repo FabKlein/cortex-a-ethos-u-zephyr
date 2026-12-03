@@ -29,8 +29,9 @@ that host target from the same checkout, with `sh scripts/build_face_codegen.sh`
 do not import a binding from a different source revision.
 
 Follow [hardware](hardware.md) to package `build/` with the vendor inputs,
-verify all three images, and reset. In VS Code select **Alif E8 APSS with U85
-mpipe gdb attach** for this build's ELF. At boot, look for
+verify all three images, and reset. For debugging, configure the launch to use
+`build/zephyr/zephyr.elf` as described in [debug setup](hardware.md#attach-the-matching-elf).
+At boot, look for
 `face fixture: ... PASS` and check the live LCD preview. Move the camera to
 confirm that the image updates, then check that a detected face receives
 pixelation, a yellow box and a confidence label.
@@ -83,8 +84,9 @@ reload, waits for the completion interrupt, and only then reuses the old front
 buffer. Up to three bounded completion waits tolerate IRQ service delayed by a debugger
 halt; an unconfirmed swap stops reuse of both buffers. Caps on all graph
 links truthfully describe the raw RGB565 640x480 capture, not the private panel
-side buffer. Camera and LCD adapters are application elements, since the
-release article's general video/display plugins were not in pinned 4.5.
+side buffer. The app supplies its camera and LCD adapters. The general video
+and display elements discussed in the [Zephyr 4.5 mpipe demo](https://www.zephyrproject.org/zephyr-rtos-4-5-now-available-two-new-architectures-multimedia-pipelines-sboms-and-more/#zp45-mpipe) were
+outside the pinned release.
 
 Every face inference must increase successful U85 completions. The startup face fixture
 must match its quantized-host reference box at IoU >=0.5 before live streaming.

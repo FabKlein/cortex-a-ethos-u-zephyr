@@ -1,6 +1,6 @@
 # Package, flash and debug
 
-Choose the build and matching VS Code launch in the
+Choose the build and its ELF from the
 [README mode table](../README.md#select-the-operating-mode). Run the commands
 below from the application directory with the Zephyr environment active.
 
@@ -96,11 +96,11 @@ a different layout. These settings work in an already open VS Code window.
 Build/export scripts still use their separately documented environment variables.
 
 Install the Microsoft C/C++ extension (`ms-vscode.cpptools`) and open the
-application directory in VS Code. Select the launch matching the flashed
-binary. For camera/LCD, **Alif E8 APSS with U85 mpipe gdb attach** points to
-`build/zephyr/zephyr.elf`. For a custom build directory, duplicate the matching
-entry and set the ELF path in both `program` and `-file-exec-and-symbols`.
-The launches use A32_0, SWD at 1 MHz, and ports 3333/3332/3334. GDB loads
+application directory in VS Code. Select **Alif E8 APSS with Runtime modes
+mpipe gdb attach** for `build-dynamic/zephyr/zephyr.elf`. If you flashed a
+standalone build or used a custom build directory, duplicate the launch locally
+and set the matching ELF path in both `program` and `-file-exec-and-symbols`.
+The launch uses A32_0, SWD at 1 MHz, and ports 3333/3332/3334. GDB loads
 `debug/a32-jlink-registers.xml` before target-select and disables flash
 breakpoints. Do not add automatic CP15/banked/VFP scans or software breakpoints.
 FP locals may be unavailable with this deliberate core-only register view.

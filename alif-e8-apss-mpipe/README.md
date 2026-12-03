@@ -4,6 +4,10 @@ The Alif DK-E8 Cortex-A32 runs Zephyr mpipe and uses the Ethos-U85 to detect
 faces. The pipeline pixelates detected faces and adds boxes and confidence
 labels. Build the runtime image once to use all three demo routes.
 
+Zephyr 4.5 introduced the experimental multimedia pipeline subsystem and
+showcased it with a smart camera demo that branches video for detection,
+pixelation, and overlays. See the [Zephyr 4.5 mpipe demo](https://www.zephyrproject.org/zephyr-rtos-4-5-now-available-two-new-architectures-multimedia-pipelines-sboms-and-more/#zp45-mpipe).
+
 ## Quickstart
 
 1. Set up your [Zephyr workspace and model exporter](docs/setup.md). The tested
@@ -37,16 +41,16 @@ routes. The USB device re-enumerates when the protocol changes.
 
 ## Select the operating mode
 
-| Firmware | Build command | ELF | VS Code launch |
-| --- | --- | --- | --- |
-| [Runtime routes](docs/runtime-modes.md) | `sh scripts/build_dynamic.sh` | `build-dynamic/zephyr/zephyr.elf` | **Alif E8 APSS with Runtime modes mpipe gdb attach** |
-| [Camera and LCD](docs/mpipe.md) | `sh scripts/build.sh` | `build/zephyr/zephyr.elf` | **Alif E8 APSS with U85 mpipe gdb attach** |
-| [Python USB reference playback](docs/usb-video.md) | `sh scripts/build_usb.sh` | `build-usb/zephyr/zephyr.elf` | **Alif E8 APSS with USB mpipe gdb attach** |
-| [Standalone SDS](docs/sds.md) | `sh scripts/build_sds.sh` | `build-sds/zephyr/zephyr.elf` | **Alif E8 APSS with SDS mpipe gdb attach** |
+| Firmware | Build command | ELF |
+| --- | --- | --- |
+| [Runtime routes](docs/runtime-modes.md) | `sh scripts/build_dynamic.sh` | `build-dynamic/zephyr/zephyr.elf` |
+| [Camera and LCD](docs/mpipe.md) | `sh scripts/build.sh` | `build/zephyr/zephyr.elf` |
+| [Python USB reference playback](docs/usb-video.md) | `sh scripts/build_usb.sh` | `build-usb/zephyr/zephyr.elf` |
+| [Standalone SDS](docs/sds.md) | `sh scripts/build_sds.sh` | `build-sds/zephyr/zephyr.elf` |
 
-The launch is chosen by the flashed ELF. Runtime mode switches keep the same
-ELF. See [debug setup](docs/hardware.md#attach-the-matching-elf) and the
-[firmware-to-host SDS diagrams](docs/sds.md#firmware-and-host-data-flow).
+The checked-in VS Code launch uses the runtime build's ELF for all its routes.
+See [debug setup](docs/hardware.md#attach-the-matching-elf) for standalone builds
+and the [firmware-to-host SDS diagrams](docs/sds.md#firmware-and-host-data-flow).
 
 ## Licensing
 

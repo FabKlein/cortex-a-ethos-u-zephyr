@@ -141,8 +141,8 @@ See [pipeline source](../src/face/pipeline.c), [detector](../src/face/detector.c
    Run `sh scripts/build_sds.sh` to build `build-sds/zephyr/zephyr.elf`. When
    deploying, follow [hardware](hardware.md) with `BUILD_DIR="$PWD/build-sds"`,
    preserve the previous matching package, and complete the three MRAM
-   readbacks before resetting. Select **Alif E8 APSS with SDS mpipe gdb attach** for
-   the SDS ELF.
+   readbacks before resetting. For debugging, configure the launch to use
+   `build-sds/zephyr/zephyr.elf` as described in [debug setup](hardware.md#attach-the-matching-elf).
 2. Install the **Arm SDS** extension (`Arm.cmsis-sds`) in VS Code. It uses its
    bundled SDSIO-Server. The firmware implements the published SDSIO 3.1.0
    protocol. The local extension 1.0.0 bundles SDSIO-Server 3.1.5.

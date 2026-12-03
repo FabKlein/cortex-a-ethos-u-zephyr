@@ -54,16 +54,14 @@ Preserve the current matching ELF, model and boot package **before** rebuilding
 or deploying. Package with `BUILD_DIR="$PWD/build-usb"` and the explicit vendor
 inputs in [hardware](hardware.md). Review the resulting manifest and require
 three successful MRAM readbacks before running the physical reset command.
-Programming and reset must run sequentially. Use **Alif E8 APSS with USB
-mpipe gdb attach** with this image's `build-usb/zephyr/zephyr.elf`.
+Programming and reset must run sequentially.
 
 ## Run
 
-For debugging, open this `app` directory as the VS Code workspace and select
-**Alif E8 APSS with USB mpipe gdb attach**. Opening a source file from this directory
-inside the older `yolo26` workspace does not change its launch configuration.
-The USB launch loads `build-usb/zephyr/zephyr.elf` and pauses initially by design;
-press Continue to run. A different ELF can label normal idle code as a fault:
+For debugging, open this application directory as the VS Code workspace.
+Configure the launch to use `build-usb/zephyr/zephyr.elf` as described in
+[debug setup](hardware.md#attach-the-matching-elf). Press Continue after the
+initial halt. A different ELF can label normal idle code as a fault:
 see [Check for an ELF mismatch](hardware.md#check-for-an-elf-mismatch).
 
 Connect the board's **native USB device connector** to the Mac with a data cable.
@@ -161,8 +159,8 @@ alone does not change the image in flash.
 If the host finds zero devices, check the native USB data cable and which
 firmware is flashed. If the interface is busy, close the other playback
 application. After an interrupted session, rerun loopback/playback; use step 3
-if the board needs recovery. For debugger inspection, use this `app` workspace
-and **Alif E8 APSS with USB mpipe gdb attach**, then Continue after the initial halt.
+if the board needs recovery. For debugger inspection, use the matching USB ELF
+and press Continue after the initial halt.
 See [Check for an ELF mismatch](hardware.md#check-for-an-elf-mismatch) if source
 locations unexpectedly point to a fault handler.
 
