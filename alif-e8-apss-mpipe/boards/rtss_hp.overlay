@@ -1,0 +1,55 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#include <mem.h>
+#include <zephyr/dt-bindings/memory-attr/memory-attr-arm.h>
+
+/* The APSS and RTSS-HP demos are alternative owners of this MRAM slot and
+ * of the shared peripherals. SRAM0 holds CPU data. SRAM1 holds the DMA
+ * buffers and NPU working memory at the same addresses seen by the devices.
+ */
+/ {
+    chosen {
+        zephyr,flash = &rtss_hp_mram;
+        zephyr,sram = &sram0;
+        zephyr,console = &uart2;
+        zephyr,shell-uart = &uart2;
+    };
+};
+
+/* Reuse the demo's PRG UART wiring. The standalone HP image owns UART2. */
+&uart4 { status = "disabled"; };
+&uart2 {
+    status = "okay";
+    pinctrl-0 = <&uart2_default>;
+    pinctrl-names = "default";
+};
+&mram {
+    status = "disabled";
+    /delete-property/ zephyr,memory-region;
+};
+&sram1 { zephyr,memory-attr = <DT_MEM_ARM_MPU_RAM_NOCACHE>; };
+
+&{/soc} {
+    rtss_hp_mram: flash@80100000 {
+        compatible = "zephyr,memory-region";
+        reg = <0x80100000 DT_SIZE_K(4608)>;
+        zephyr,memory-region = "MRAM";
+    };
+
+    /* Use NPU_HG and its NVIC IRQ, as in the DevKit-e8 M55_HP U85 layer.
+     * The core-local NPU_HP on IRQ55 is an Ethos-U55.
+     */
+    ethosu1: ethosu85@49042000 {
+        compatible = "arm,ethos-u";
+        reg = <0x49042000 0x1000>;
+        interrupts = <366 0>;
+        secure-enable;
+        privilege-enable;
+        status = "okay";
+    };
+};
+
+/* RTSS-HP NVIC routing from the Ensemble E8 device headers. */
+#define E8_MEDIA_IRQ(n) n 0
+#define E8_USB_IRQ 101 0
+#include "e8-media.dtsi"
+#include "e8-usb.dtsi"

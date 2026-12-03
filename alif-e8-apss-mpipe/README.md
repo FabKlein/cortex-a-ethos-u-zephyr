@@ -52,6 +52,9 @@ The checked-in VS Code launch uses the runtime build's ELF for all its routes.
 See [debug setup](docs/hardware.md#attach-the-matching-elf) for standalone builds
 and the [firmware-to-host SDS diagrams](docs/sds.md#firmware-and-host-data-flow).
 
+The same runtime demo can also be built for the DK-E8's
+[Cortex-M55 RTSS-HP core](docs/rtss-hp.md).
+
 ## Licensing
 
 - **Application source.** Files marked `Apache-2.0` use the [Apache License,

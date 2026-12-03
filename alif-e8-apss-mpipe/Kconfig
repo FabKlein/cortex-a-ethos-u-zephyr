@@ -1,3 +1,10 @@
+# Keep the APSS virtual address configuration separate from the M55 MPU.
+configdefault ARM_MMU_NUM_L2_TABLES
+    default 160 if SOC_FAMILY_ENSEMBLE_APSS
+
+configdefault KERNEL_VM_SIZE
+    default 0x400000 if SOC_FAMILY_ENSEMBLE_APSS
+
 source "Kconfig.zephyr"
 
 choice FACE_TRANSPORT

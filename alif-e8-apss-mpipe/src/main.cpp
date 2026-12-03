@@ -28,7 +28,8 @@ void ethosu_inference_end(struct ethosu_driver *driver, void *)
 
 int main()
 {
-    printk("Alif E8 APSS mpipe face demo | Zephyr 4.5 + ExecuTorch + U85-256\n");
+    const char *core = IS_ENABLED(CONFIG_CPU_CORTEX_M55) ? "RTSS-HP" : "APSS";
+    printk("Alif E8 %s mpipe face demo | Zephyr 4.5 + ExecuTorch + U85-256\n", core);
     for (;;)
     {
         k_sleep(K_SECONDS(5));

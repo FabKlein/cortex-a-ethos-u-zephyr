@@ -20,7 +20,7 @@ config UDC_DWC3_ALIF
 	bool "UDC DWC3 Alif support"
 	default y
 	depends on UDC_DWC3
-	depends on CPU_CORTEX_A32
+	depends on SOC_FAMILY_ENSEMBLE
 	help
 	  Enable support for the Synopsys DesignWare DWC3 on Alif platforms.
 
