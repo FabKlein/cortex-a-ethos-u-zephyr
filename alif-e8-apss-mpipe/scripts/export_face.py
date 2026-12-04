@@ -81,7 +81,8 @@ def main():
                             system_config="Ethos_U85_SRAM_MRAM", memory_mode="Shared_Sram")
     print("Target: U85-256, config/ensemble_vela.ini, Ethos_U85_SRAM_MRAM, Shared_Sram", flush=True)
     method = get_method(weights)
-    graph = torch.export.export(method.module, method.example).module()
+    # Keep input shape checks in a pre-hook so Arm PT2E sees no guard submodule.
+    graph = torch.export.export(method.module, method.example).module(check_guards=False)
     quantizer = EthosUQuantizer(spec).set_global(get_symmetric_quantization_config(is_per_channel=True))
     prepared = prepare_pt2e(graph, quantizer)
     with torch.no_grad():
