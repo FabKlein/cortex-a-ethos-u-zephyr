@@ -113,10 +113,10 @@ Export explicitly selects the vendored Alif INI, `Ethos_U85_SRAM_MRAM` and
 Vela's summary. Compiler timing estimates are not board benchmarks.
 
 Outputs include `models/face/generated/` and `build-dynamic/zephyr/zephyr.{elf,bin}`. See [mpipe](mpipe.md) for the face graph.
-No SDK-Alif module, FVP, Docker or parent-project checkout is used. The delegate
-build can fetch its pinned Ethos-U SDK content through ExecuTorch's CMake logic;
-for offline builds supply an already populated `-DETHOS_SDK_PATH=...` after the
-build command. Do not confuse that header dependency with an OSPI model image.
+No SDK-Alif module, FVP, Docker or parent-project checkout is used. The build
+loads Zephyr's pinned `hal_ethos_u` module before ExecuTorch so the delegate
+uses the same driver headers and library as Zephyr. This also removes the
+Arm GitLab SDK download from the firmware build.
 
 | Variable | Default / purpose |
 | --- | --- |

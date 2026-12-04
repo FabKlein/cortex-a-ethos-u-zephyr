@@ -46,3 +46,47 @@ index 1ad473750c..fdf002b4f1 100644
 +  set(PYTHON_EXECUTABLE "${_EXECUTORCH_SAVED_ZEPHYR_PYTHON}")
 +
  endif()
+diff --git a/backends/arm/CMakeLists.txt b/backends/arm/CMakeLists.txt
+index 56d9d50a01..1c3aba2e63 100644
+--- a/backends/arm/CMakeLists.txt
++++ b/backends/arm/CMakeLists.txt
+@@ -80,22 +80,25 @@ if(EXECUTORCH_BUILD_ARM_BAREMETAL OR EXECUTORCH_BUILD_ARM_ETHOSU_LINUX)
+       executorch_delegate_ethos_u
+       PRIVATE ${EXECUTORCH_ROOT}/backends/arm/runtime/EthosUBackend_Cortex_M.cpp
+     )
+-    arm_ensure_ethos_u_content(
+-      "${ETHOS_SDK_PATH}" "${EXECUTORCH_ROOT}" ${FETCH_ETHOS_U_CONTENT}
+-    )
+-    set(DRIVER_ETHOSU_INCLUDE_DIR
+-        "${ETHOS_SDK_PATH}/core_software/core_driver/include"
+-    )
+-    if(NOT EXISTS "${DRIVER_ETHOSU_INCLUDE_DIR}/ethosu_driver.h")
+-      message(
+-        FATAL_ERROR
+-          "Ethos-U core driver headers were not found in ${DRIVER_ETHOSU_INCLUDE_DIR}."
+-          " Run examples/arm/setup.sh or enable FETCH_ETHOS_U_CONTENT."
++    # Zephyr's HAL target already exports the headers for the linked driver.
++    if(NOT TARGET ethosu_core_driver)
++      arm_ensure_ethos_u_content(
++        "${ETHOS_SDK_PATH}" "${EXECUTORCH_ROOT}" ${FETCH_ETHOS_U_CONTENT}
++      )
++      set(DRIVER_ETHOSU_INCLUDE_DIR
++          "${ETHOS_SDK_PATH}/core_software/core_driver/include"
++      )
++      if(NOT EXISTS "${DRIVER_ETHOSU_INCLUDE_DIR}/ethosu_driver.h")
++        message(
++          FATAL_ERROR
++            "Ethos-U core driver headers were not found in ${DRIVER_ETHOSU_INCLUDE_DIR}."
++            " Run examples/arm/setup.sh or enable FETCH_ETHOS_U_CONTENT."
++        )
++      endif()
++      target_include_directories(
++        executorch_delegate_ethos_u PRIVATE ${DRIVER_ETHOSU_INCLUDE_DIR}
+       )
+     endif()
+-    target_include_directories(
+-      executorch_delegate_ethos_u PRIVATE ${DRIVER_ETHOSU_INCLUDE_DIR}
+-    )
+     target_link_libraries(executorch_delegate_ethos_u PUBLIC ethosu_core_driver)
+   elseif(EXECUTORCH_BUILD_ARM_ETHOSU_LINUX)
+     target_sources(

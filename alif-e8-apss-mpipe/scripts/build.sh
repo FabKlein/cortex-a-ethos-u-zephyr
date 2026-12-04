@@ -11,8 +11,9 @@ export PYTHONPATH="$et_root/src${PYTHONPATH:+:$PYTHONPATH}"
 build_python=${BUILD_PYTHON:-$(command -v python3)}
 ninja_path=$(command -v ninja)
 cd "$workspace"
+# Configure hal_ethos_u first so ExecuTorch can reuse its driver target.
 west build -p auto -d "$build_dir" -b "${ALIF_BOARD:-ensemble_e8_dk/ae822fa0e5597ls0/apss}" "$template_root" -- \
-    -DZEPHYR_MODULES="$et_root;$workspace/modules/hal/cmsis;$workspace/modules/hal/cmsis_6;$workspace/modules/hal/ethos_u" \
+    -DZEPHYR_MODULES="$workspace/modules/hal/cmsis;$workspace/modules/hal/cmsis_6;$workspace/modules/hal/ethos_u;$et_root" \
     -DPython3_EXECUTABLE="$build_python" \
     -DEXECUTORCH_CODEGEN_PYTHON="$et_python" \
     -DCMAKE_MAKE_PROGRAM="$ninja_path" \
