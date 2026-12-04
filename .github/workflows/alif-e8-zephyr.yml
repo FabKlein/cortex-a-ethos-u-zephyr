@@ -1,0 +1,108 @@
+name: Alif E8 Zephyr firmware
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'alif-e8-apss-mpipe/**'
+      - '.github/workflows/alif-e8-zephyr.yml'
+  pull_request:
+    paths:
+      - 'alif-e8-apss-mpipe/**'
+      - '.github/workflows/alif-e8-zephyr.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      CMAKE_BUILD_PARALLEL_LEVEL: '2'
+      PIP_NO_CACHE_DIR: '1'
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.13'
+
+      - name: Install Linux build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential device-tree-compiler gperf libgl1 libglib2.0-0t64 xz-utils
+
+      - name: Create the pinned west workspace
+        run: |
+          ALIF_WORKSPACE="$RUNNER_TEMP/alif-west"
+          ZEPHYR_SDK_INSTALL_DIR="$ALIF_WORKSPACE/zephyr-sdk-1.0.1"
+          {
+            echo "ALIF_WORKSPACE=$ALIF_WORKSPACE"
+            echo "ZEPHYR_SDK_INSTALL_DIR=$ZEPHYR_SDK_INSTALL_DIR"
+            echo "ET_PYTHON=$ALIF_WORKSPACE/.venv-et/bin/python"
+          } >> "$GITHUB_ENV"
+          mkdir -p "$ALIF_WORKSPACE"
+          cp -R "$GITHUB_WORKSPACE/alif-e8-apss-mpipe" "$ALIF_WORKSPACE/app"
+          cd "$ALIF_WORKSPACE"
+          python -m venv .venv-zephyr
+          source .venv-zephyr/bin/activate
+          python -m pip install west==1.5.0 cmake==3.31.10 ninja pyelftools pyyaml
+          west init -l app
+          west update
+          python app/scripts/apply_patches.py .
+          python -m pip install -r zephyr/scripts/requirements-base.txt
+          west sdk install --version 1.0.1 --install-dir "$ZEPHYR_SDK_INSTALL_DIR" \
+            --gnu-toolchains arm-zephyr-eabi
+
+      - name: Install the U85 exporter and host codegen
+        env:
+          CMAKE_GENERATOR: Ninja
+          CMAKE_ARGS: >-
+            -DEXECUTORCH_BUILD_PYBIND=ON
+            -DEXECUTORCH_BUILD_EXTENSION_MODULE=ON
+            -DEXECUTORCH_BUILD_EXTENSION_TENSOR=ON
+            -DEXECUTORCH_BUILD_EXTENSION_NAMED_DATA_MAP=ON
+            -DEXECUTORCH_BUILD_EXTENSION_FLAT_TENSOR=ON
+            -DEXECUTORCH_BUILD_EXTENSION_DATA_LOADER=ON
+            -DEXECUTORCH_BUILD_OPENVINO=OFF
+            -DEXECUTORCH_BUILD_VULKAN=OFF
+            -DEXECUTORCH_BUILD_XNNPACK=OFF
+        run: |
+          python -m venv "$ALIF_WORKSPACE/.venv-et"
+          source "$ALIF_WORKSPACE/.venv-et/bin/activate"
+          cd "$ALIF_WORKSPACE/modules/lib/executorch"
+          python -m pip install -r requirements-dev.txt cmake==3.31.10 ninja
+          python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu \
+            'torch==2.13.0+cpu' 'torchvision==0.28.0+cpu' \
+            -r "$ALIF_WORKSPACE/app/config/face-export-requirements.txt"
+          # Use the TorchAO commit pinned by ExecuTorch for PT2E quantization.
+          USE_CPP=0 python -m pip install --no-build-isolation ./third-party/ao
+          python -m pip install --no-build-isolation -e '.[ethos_u]' pytorch-tokenizers==1.3.0
+
+      - name: Export the shared U85 face model
+        run: sh "$ALIF_WORKSPACE/app/scripts/export_face.sh"
+
+      - name: Build Cortex-A32 APSS
+        run: |
+          source "$ALIF_WORKSPACE/.venv-zephyr/bin/activate"
+          export BUILD_DIR="$ALIF_WORKSPACE/build-apss"
+          sh "$ALIF_WORKSPACE/app/scripts/build_dynamic.sh"
+          test -s "$BUILD_DIR/zephyr/zephyr.elf"
+          test -s "$BUILD_DIR/zephyr/zephyr.bin"
+
+      - name: Build Cortex-M55 RTSS HP
+        run: |
+          source "$ALIF_WORKSPACE/.venv-zephyr/bin/activate"
+          export BUILD_DIR="$ALIF_WORKSPACE/build-rtss-hp"
+          sh "$ALIF_WORKSPACE/app/scripts/build_rtss_hp.sh"
+          test -s "$BUILD_DIR/zephyr/zephyr.elf"
+          test -s "$BUILD_DIR/zephyr/zephyr.bin"

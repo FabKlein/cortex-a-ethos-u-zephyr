@@ -139,6 +139,20 @@ Record each exported PTE, ELF and Vela INI hash with `python`/`shasum` or an
 available SHA256 utility. Follow [hardware.md](hardware.md) only when deployment
 is intended.
 
+## GitHub Actions builds
+
+The [Alif E8 Zephyr firmware workflow](../../.github/workflows/alif-e8-zephyr.yml)
+runs on pull requests and pushes to `main` that touch this app or the workflow.
+You can also start it from the Actions tab. One Ubuntu runner sets up the pinned
+west workspace and exports the U85 model once. It then builds the default
+Cortex-A32 APSS and Cortex-M55 RTSS HP configurations using the same wrappers as
+local builds. CI installs TorchAO from the submodule pinned by ExecuTorch
+because the upstream installer's nightly wheel is no longer available.
+
+Both builds verify that `zephyr.elf` and `zephyr.bin` are present and nonempty.
+The images stay on the runner. Use the local build and
+[hardware guide](hardware.md) to prepare images for deployment.
+
 ## Optional USB reference video
 
 After the normal model exports and host setup, `sh scripts/build_usb.sh` builds
