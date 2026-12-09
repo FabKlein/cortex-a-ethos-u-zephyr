@@ -29,16 +29,16 @@ directory and create a separate workspace. Run the commands below in a
 shell with `python3.13` available.
 
 ```sh
-app_source="$PWD"
+demo_source="$(cd .. && pwd -P)"
 mkdir "$HOME/e8-mpipe-workspace"
 cd "$HOME/e8-mpipe-workspace"
-cp -R "$app_source" app
+cp -R "$demo_source" app
 python3.13 -m venv .venv-zephyr
 . .venv-zephyr/bin/activate
 python -m pip install west==1.5.0 cmake==3.31.10 ninja pyelftools pyyaml
 west init -l app
 west update
-python app/scripts/apply_patches.py .
+python app/app/scripts/apply_patches.py .
 python -m pip install -r zephyr/scripts/requirements-base.txt
 west sdk install --version 1.0.1 --install-dir "$PWD/zephyr-sdk-1.0.1" \
   --gnu-toolchains arm-zephyr-eabi
@@ -50,7 +50,7 @@ If the SDK installer reuses an installation, set `ZEPHYR_SDK_INSTALL_DIR` to
 the path it reports. The app copy is the west manifest. You can also build
 directly from the original handoff checkout by setting `ALIF_WORKSPACE` to
 the workspace you just created. Run the remaining steps from the app you
-intend to build, for example `cd "$ALIF_WORKSPACE/app"`.
+intend to build, for example `cd "$ALIF_WORKSPACE/app/app"`.
 
 `west.yml` pins public source commits and ExecuTorch submodules. The patch
 helper checks both source repositories are clean and at their expected bases
