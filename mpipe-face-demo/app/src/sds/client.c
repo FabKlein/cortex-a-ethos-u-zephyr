@@ -9,7 +9,11 @@
 
 LOG_MODULE_REGISTER(face_sds, LOG_LEVEL_INF);
 
-#ifdef CONFIG_FACE_SDS_TCP
+#if defined(CONFIG_FACE_SDS_EXTENDED_TIMEOUTS)
+#define HEARTBEAT_MS 600000
+#define IO_TIMEOUT_MS 600000
+#define FRAME_IO_MS 600000
+#elif defined(CONFIG_FACE_SDS_TCP)
 /* FVP time can advance while the host is waiting on a socket. */
 #define HEARTBEAT_MS 20000
 #define IO_TIMEOUT_MS 20000

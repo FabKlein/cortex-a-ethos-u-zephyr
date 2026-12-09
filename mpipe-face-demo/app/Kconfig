@@ -19,6 +19,13 @@ config FACE_SDS_TCP
     help
       Use a TCP listener for replay from a host. Camera recording is disabled.
 
+config FACE_SDS_EXTENDED_TIMEOUTS
+    bool "Allow longer guest-time deadlines during FVP replay"
+    depends on FACE_SDS_TCP
+    help
+      Use when simulated time advances much faster than the host processing
+      SDS replies. The host replay tool still applies a wall-time deadline.
+
 
 choice FACE_TRANSPORT
     prompt "Face pipeline transport"
