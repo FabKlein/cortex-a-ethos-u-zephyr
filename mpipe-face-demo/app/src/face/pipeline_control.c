@@ -224,6 +224,8 @@ static void run_sds_controller(void)
     #ifdef CONFIG_FACE_DYNAMIC
     atomic_set(&mode_request, MODE_LCD);
     printk("mpipe runtime modes: face mode lcd|usb-camera|sds|off\n");
+    #elif defined(CONFIG_FACE_SDS_TCP)
+    printk("mpipe READY: SDSIO Ethernet replay\n");
     #else
     printk("mpipe READY: SDSIO camera recording / USB replay\n");
     #endif

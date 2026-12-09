@@ -27,7 +27,7 @@
 #if defined(CONFIG_FACE_CAMERA) || defined(CONFIG_FACE_DYNAMIC)
 static const struct device *const lcd = DEVICE_DT_GET(DT_CHOSEN(zephyr_display));
 #endif
-static uint16_t panel_back[PANEL_WIDTH * PANEL_HEIGHT] __attribute__((section(".alif_media"), aligned(64)));
+static uint16_t panel_back[PANEL_WIDTH * PANEL_HEIGHT] FACE_MEDIA_BUFFER;
 #if !defined(CONFIG_FACE_CAMERA) && !defined(CONFIG_FACE_DYNAMIC)
 static struct
 {

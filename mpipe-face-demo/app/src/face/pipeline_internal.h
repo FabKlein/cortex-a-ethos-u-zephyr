@@ -2,6 +2,12 @@
  * SPDX-License-Identifier: Apache-2.0 */
 #pragma once
 
+#ifdef CONFIG_FACE_FVP_MEMORY
+#define FACE_MEDIA_BUFFER __aligned(64)
+#else
+#define FACE_MEDIA_BUFFER __attribute__((section(".alif_media"), aligned(64)))
+#endif
+
 #include "face.h"
 #include <zephyr/mpipe/mpipe.h>
 

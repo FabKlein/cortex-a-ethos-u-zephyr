@@ -33,7 +33,7 @@
  */
 #define FRAME_BYTES (640 * 480 * 2)
 #define E(x) ((struct mpipe_element *)&(x))
-#if !defined(CONFIG_FACE_USB)
+#if !defined(CONFIG_FACE_USB) && !defined(CONFIG_FACE_SDS_TCP)
 static const struct device *const cam = DEVICE_DT_GET(DT_CHOSEN(zephyr_camera));
     #define CAPTURE_COUNT 2
 #else
@@ -62,7 +62,10 @@ bool face_lcd_mode(void)
 
 #if defined(CONFIG_FACE_SDS) || defined(CONFIG_FACE_DYNAMIC)
 atomic_t sds_admitting, sds_source_status, active_sds_mode;
-static uint32_t sds_epoch, sds_sequence, first_camera_ms, prior_camera_slot;
+static uint32_t sds_epoch, sds_sequence;
+#ifndef CONFIG_FACE_SDS_TCP
+static uint32_t first_camera_ms, prior_camera_slot;
+#endif
 
 static bool accepts_host_input(void)
 {
@@ -75,12 +78,12 @@ static bool accepts_host_input(void)
     return atomic_get(&sds_admitting) && sds_requested_mode() == atomic_get(&active_sds_mode);
 }
 #endif
-static uint8_t capture[CAPTURE_COUNT][FRAME_BYTES] __attribute__((section(".alif_media"), aligned(64)));
+static uint8_t capture[CAPTURE_COUNT][FRAME_BYTES] FACE_MEDIA_BUFFER;
 /* CPU-only staging and result metadata stay in cacheable SRAM0. */
 #if !defined(CONFIG_FACE_PREPARED_LCD)
 static uint8_t rgb[FACE_SIDE * FACE_SIDE * 3] __aligned(64);
 #endif
-#if !defined(CONFIG_FACE_USB)
+#if !defined(CONFIG_FACE_USB) && !defined(CONFIG_FACE_SDS_TCP)
 static struct video_buffer *vbuf[CAPTURE_COUNT];
 #endif
 static struct frame_context frame_info[CAPTURE_COUNT];
@@ -94,7 +97,9 @@ static struct mpipe_structure raw_caps;
 static struct mpipe_buffer_pool camera_pool;
 static struct k_spinlock result_lock;
 static atomic_t streaming;
+#if !defined(CONFIG_FACE_USB) && !defined(CONFIG_FACE_SDS_TCP)
 K_MUTEX_DEFINE(camera_lock);
+#endif
 NET_BUF_POOL_FIXED_DEFINE(wrappers, 2, 1, sizeof(struct mpipe_buffer_meta), mpipe_buffer_destroy);
 
 #if defined(CONFIG_FACE_PREPARED_LCD)
@@ -189,6 +194,9 @@ static int pool_start(struct mpipe_buffer_pool *pool)
     atomic_set(&streaming, 1);
     usb_bridge_streaming(true);
     return 0;
+#elif defined(CONFIG_FACE_SDS_TCP)
+    atomic_set(&streaming, 1);
+    return 0;
 #else
     #if defined(CONFIG_FACE_SDS) || defined(CONFIG_FACE_DYNAMIC)
     if (atomic_get(&active_sds_mode) == SDS_PLAY)
@@ -250,6 +258,9 @@ static int pool_stop(struct mpipe_buffer_pool *pool)
     atomic_clear(&streaming);
     usb_bridge_streaming(false);
     return 0;
+#elif defined(CONFIG_FACE_SDS_TCP)
+    atomic_clear(&streaming);
+    return 0;
 #else
     #if defined(CONFIG_FACE_SDS) || defined(CONFIG_FACE_DYNAMIC)
     if (atomic_get(&active_sds_mode) == SDS_PLAY)
@@ -275,7 +286,7 @@ static int pool_stop(struct mpipe_buffer_pool *pool)
 #endif
 }
 
-#if !defined(CONFIG_FACE_USB)
+#if !defined(CONFIG_FACE_USB) && !defined(CONFIG_FACE_SDS_TCP)
 static int return_camera_buffer(struct video_buffer *buffer)
 {
     k_mutex_lock(&camera_lock, K_FOREVER);
@@ -288,7 +299,7 @@ static int return_camera_buffer(struct video_buffer *buffer)
 static int pool_release(struct mpipe_buffer_pool *pool, struct net_buf *buf)
 {
     ARG_UNUSED(pool);
-#if defined(CONFIG_FACE_USB)
+#if defined(CONFIG_FACE_USB) || defined(CONFIG_FACE_SDS_TCP)
     ARG_UNUSED(buf);
     k_sem_give(&input_free);
     FACE_STATUS_UPDATE(++face_status.released);
@@ -363,6 +374,7 @@ static int host_acquire(struct mpipe_buffer_pool *pool, struct net_buf **out)
         ret = sds_read_frame(capture[0], &timeslot);
         timestamp = k_uptime_get_32();
     }
+#ifndef CONFIG_FACE_SDS_TCP
     else if (!ret)
     {
         int64_t deadline = k_uptime_get() + 2000;
@@ -386,6 +398,7 @@ static int host_acquire(struct mpipe_buffer_pool *pool, struct net_buf **out)
             }
         }
     }
+#endif
     if (!ret && !accepts_host_input())
     {
         ret = -EPIPE;
@@ -400,6 +413,7 @@ static int host_acquire(struct mpipe_buffer_pool *pool, struct net_buf **out)
     }
     if (ret)
     {
+#ifndef CONFIG_FACE_SDS_TCP
         if (vb)
         {
             k_mutex_lock(&camera_lock, K_FOREVER);
@@ -413,6 +427,7 @@ static int host_acquire(struct mpipe_buffer_pool *pool, struct net_buf **out)
             }
             k_mutex_unlock(&camera_lock);
         }
+#endif
         k_sem_give(&input_free);
         if (ret == -EAGAIN)
         {
@@ -439,7 +454,9 @@ static int host_acquire(struct mpipe_buffer_pool *pool, struct net_buf **out)
     context->raw = pixels;
     context->valid = false;
     k_sem_reset(&context->ready);
+#ifndef CONFIG_FACE_SDS_TCP
     prior_camera_slot = timeslot;
+#endif
     *mpipe_buffer_get_meta(*out) = (struct mpipe_buffer_meta){
         .pool = pool,
         .bytes_used = FRAME_BYTES,
@@ -851,7 +868,7 @@ int face_graph_init(void)
 #undef CHECK
 }
 
-#if !defined(CONFIG_FACE_USB)
+#if !defined(CONFIG_FACE_USB) && !defined(CONFIG_FACE_SDS_TCP)
 int face_camera_init(void)
 {
     const struct device *sensor = DEVICE_DT_GET(DT_NODELABEL(mt9m114));

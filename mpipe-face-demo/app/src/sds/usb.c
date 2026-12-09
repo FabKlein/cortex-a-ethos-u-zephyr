@@ -126,13 +126,13 @@ static const struct usbd_class_api api = {
 };
 USBD_DEFINE_CLASS(face_sdsio, &api, NULL, NULL);
 
-uint32_t sds_usb_epoch(void) { return (uint32_t)atomic_get(&epoch); }
+uint32_t sds_transport_epoch(void) { return (uint32_t)atomic_get(&epoch); }
 
-bool sds_usb_connected(uint32_t generation) { return atomic_get(&enabled) && generation == sds_usb_epoch(); }
+bool sds_transport_connected(uint32_t generation) { return atomic_get(&enabled) && generation == sds_transport_epoch(); }
 
 static int submit(struct transfer *t, const void *data, size_t size, uint32_t generation)
 {
-    if (!sds_usb_connected(generation))
+    if (!sds_transport_connected(generation))
         return -ENOTCONN;
     bool high = usbd_bus_speed(&sds_device) == USBD_SPEED_HS;
     t->ep = data ? (high ? hs_in.bEndpointAddress : fs_in.bEndpointAddress)
@@ -158,7 +158,7 @@ static int wait_for(struct transfer *t, int ms)
     return t->result == -EPIPE ? -ECONNRESET : t->result;
 }
 
-int sds_usb_send(const void *data, size_t size, uint32_t generation)
+int sds_transport_send(const void *data, size_t size, uint32_t generation)
 {
     const uint8_t *p = data;
     size_t packet_size = usbd_bus_speed(&sds_device) == USBD_SPEED_HS ? RX_MAX : 64;
@@ -174,7 +174,7 @@ int sds_usb_send(const void *data, size_t size, uint32_t generation)
         if (ret)
             return ret;
         ret = wait_for(&in, 1000);
-        if (!sds_usb_connected(generation))
+        if (!sds_transport_connected(generation))
             return -ENOTCONN;
         if (ret < 0)
             return ret == -EAGAIN ? -ETIMEDOUT : ret;
@@ -184,9 +184,9 @@ int sds_usb_send(const void *data, size_t size, uint32_t generation)
     return 0;
 }
 
-int sds_usb_receive(void *data, size_t size, uint32_t generation, int wait_ms)
+int sds_transport_receive(void *data, size_t size, uint32_t generation, int wait_ms)
 {
-    if (!sds_usb_connected(generation))
+    if (!sds_transport_connected(generation))
         return -ENOTCONN;
     if (rx_offset == rx_size)
     {
@@ -199,7 +199,7 @@ int sds_usb_receive(void *data, size_t size, uint32_t generation, int wait_ms)
                 return ret;
         }
         int ret = wait_for(&out, wait_ms);
-        if (!sds_usb_connected(generation))
+        if (!sds_transport_connected(generation))
             return -ENOTCONN;
         if (ret <= 0)
             return ret == 0 ? -EAGAIN : ret;
@@ -223,7 +223,7 @@ static int drain(struct transfer *t)
     return t->pending ? (ret ? ret : -ETIMEDOUT) : 0;
 }
 
-int sds_usb_retire(void)
+int sds_transport_retire(void)
 {
     int rx_ret = drain(&out);
     int tx_ret = drain(&in);
@@ -233,9 +233,9 @@ int sds_usb_retire(void)
     return 0;
 }
 
-int sds_usb_reconnect(void)
+int sds_transport_reconnect(void)
 {
-    int ret = sds_usb_retire();
+    int ret = sds_transport_retire();
     if (ret)
         return ret;
     ret = usbd_disable(&sds_device);
@@ -245,7 +245,7 @@ int sds_usb_reconnect(void)
     return usbd_enable(&sds_device);
 }
 
-int sds_usb_init(void)
+int sds_transport_init(void)
 {
     if (initialized)
         return -EALREADY;
@@ -278,7 +278,7 @@ int face_usb_set_route(enum face_usb_route route)
 {
     if (usb_route == route)
         return 0;
-    int ret = sds_usb_retire();
+    int ret = sds_transport_retire();
     if (ret)
         return ret;
     if (usb_route != FACE_USB_OFF)

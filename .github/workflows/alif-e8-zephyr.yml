@@ -51,14 +51,14 @@ jobs:
             echo "ET_PYTHON=$ALIF_WORKSPACE/.venv-et/bin/python"
           } >> "$GITHUB_ENV"
           mkdir -p "$ALIF_WORKSPACE"
-          cp -R "$GITHUB_WORKSPACE/mpipe-face-demo" "$ALIF_WORKSPACE/app"
+          cp -R "$GITHUB_WORKSPACE/mpipe-face-demo" "$ALIF_WORKSPACE/mpipe-face-demo"
           cd "$ALIF_WORKSPACE"
           python -m venv .venv-zephyr
           source .venv-zephyr/bin/activate
           python -m pip install west==1.5.0 cmake==3.31.10 ninja pyelftools pyyaml
-          west init -l app
+          west init -l mpipe-face-demo
           west update
-          python app/app/scripts/apply_patches.py .
+          python mpipe-face-demo/app/scripts/apply_patches.py .
           python -m pip install -r zephyr/scripts/requirements-base.txt
           west sdk install --version 1.0.1 --install-dir "$ZEPHYR_SDK_INSTALL_DIR" \
             --gnu-toolchains arm-zephyr-eabi
@@ -83,19 +83,19 @@ jobs:
           python -m pip install -r requirements-dev.txt cmake==3.31.10 ninja
           python -m pip install --extra-index-url https://download.pytorch.org/whl/cpu \
             'torch==2.13.0+cpu' 'torchvision==0.28.0+cpu' \
-            -r "$ALIF_WORKSPACE/app/app/config/face-export-requirements.txt"
+            -r "$ALIF_WORKSPACE/mpipe-face-demo/app/config/face-export-requirements.txt"
           # Use the TorchAO commit pinned by ExecuTorch for PT2E quantization.
           USE_CPP=0 python -m pip install --no-build-isolation ./third-party/ao
           python -m pip install --no-build-isolation -e '.[ethos_u]' pytorch-tokenizers==1.3.0
 
       - name: Export the shared U85 face model
-        run: sh "$ALIF_WORKSPACE/app/app/scripts/export_face.sh"
+        run: sh "$ALIF_WORKSPACE/mpipe-face-demo/app/scripts/export_face.sh"
 
       - name: Build Cortex-A32 APSS
         run: |
           source "$ALIF_WORKSPACE/.venv-zephyr/bin/activate"
           export BUILD_DIR="$ALIF_WORKSPACE/build-apss"
-          sh "$ALIF_WORKSPACE/app/platforms/alif-e8-apss/build.sh"
+          sh "$ALIF_WORKSPACE/mpipe-face-demo/platforms/alif-e8-apss/build.sh"
           test -s "$BUILD_DIR/zephyr/zephyr.elf"
           test -s "$BUILD_DIR/zephyr/zephyr.bin"
 
@@ -103,6 +103,6 @@ jobs:
         run: |
           source "$ALIF_WORKSPACE/.venv-zephyr/bin/activate"
           export BUILD_DIR="$ALIF_WORKSPACE/build-rtss-hp"
-          sh "$ALIF_WORKSPACE/app/platforms/alif-e8-rtss-hp/build.sh"
+          sh "$ALIF_WORKSPACE/mpipe-face-demo/platforms/alif-e8-rtss-hp/build.sh"
           test -s "$BUILD_DIR/zephyr/zephyr.elf"
           test -s "$BUILD_DIR/zephyr/zephyr.bin"

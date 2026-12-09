@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 #include "client.h"
-#include "usb.h"
+#include "transport.h"
 #include "wire.h"
 
 #include <string.h>
@@ -9,9 +9,16 @@
 
 LOG_MODULE_REGISTER(face_sds, LOG_LEVEL_INF);
 
+#ifdef CONFIG_FACE_SDS_TCP
+/* FVP time can advance while the host is waiting on a socket. */
+#define HEARTBEAT_MS 20000
+#define IO_TIMEOUT_MS 20000
+#define FRAME_IO_MS 120000
+#else
 #define HEARTBEAT_MS 1500
 #define IO_TIMEOUT_MS 1500
 #define FRAME_IO_MS 8000
+#endif
 
 enum stream
 {
@@ -68,6 +75,8 @@ static void publish_mode(void)
     enum sds_mode requested = SDS_IDLE;
     if ((flags & (SDS_START | SDS_ALIVE)) == (SDS_START | SDS_ALIVE))
         requested = flags & SDS_PLAYBACK ? SDS_PLAY : SDS_RECORD;
+    if (IS_ENABLED(CONFIG_FACE_SDS_TCP) && requested == SDS_RECORD)
+        requested = SDS_IDLE;
     atomic_set(&host_mode, requested);
 }
 
@@ -80,12 +89,12 @@ static int send(struct sds_header header, const void *data)
     sds_encode(tx, header);
     if (header.size)
         memcpy(tx + SDS_HEADER_SIZE, data, header.size);
-    return sds_usb_send(tx, SDS_HEADER_SIZE + header.size, generation);
+    return sds_transport_send(tx, SDS_HEADER_SIZE + header.size, generation);
 }
 
 static int receive_header(struct sds_header *header, int wait_ms)
 {
-    int ret = sds_usb_receive(header_bytes + header_used, sizeof(header_bytes) - header_used, generation, wait_ms);
+    int ret = sds_transport_receive(header_bytes + header_used, sizeof(header_bytes) - header_used, generation, wait_ms);
     if (ret < 0)
         return ret;
     header_used += (size_t)ret;
@@ -110,7 +119,7 @@ static bool apply_flags(struct sds_header h)
 
 static int check_link(void)
 {
-    if (!sds_usb_connected(generation))
+    if (!sds_transport_connected(generation))
         return -ENOTCONN;
     if (atomic_get(&abort_requested))
         return -ECANCELED;
@@ -233,7 +242,7 @@ static int read_reply_data(void *dst, size_t size, int64_t deadline)
     uint8_t *p = dst;
     while (size && k_uptime_get() < deadline)
     {
-        int ret = sds_usb_receive(p, size, generation, 10);
+        int ret = sds_transport_receive(p, size, generation, 10);
         if (ret == -EAGAIN)
         {
             ret = check_link();
@@ -382,10 +391,10 @@ static void lose_link(int error)
     memset(stream_id, 0, sizeof(stream_id));
     header_used = 0;
     atomic_clear(&abort_requested);
-    if (sds_usb_connected(generation))
-        error = sds_usb_reconnect();
+    if (sds_transport_connected(generation))
+        error = sds_transport_reconnect();
     else
-        error = sds_usb_retire();
+        error = sds_transport_retire();
     if (error)
     {
         LOG_ERR("SDSIO cleanup failed (%d), reset board", error);
@@ -395,7 +404,7 @@ static void lose_link(int error)
 
 static int service(void)
 {
-    uint32_t current = sds_usb_epoch();
+    uint32_t current = sds_transport_epoch();
 #ifdef CONFIG_FACE_DYNAMIC
     if (!active)
         return 0;
@@ -408,7 +417,7 @@ static int service(void)
             lose_link(-ENOTCONN);
         else
         {
-            int ret = sds_usb_retire();
+            int ret = sds_transport_retire();
             if (ret)
             {
                 broken = true;
@@ -417,7 +426,7 @@ static int service(void)
         }
         generation = current;
     }
-    if (broken || !sds_usb_connected(generation))
+    if (broken || !sds_transport_connected(generation))
         return 0;
     int ret = poll_flags(online ? 0 : 5);
     if (!ret && !online && (flags & SDS_ALIVE))
@@ -448,7 +457,7 @@ static int run_job(struct job *job)
             return -EIO;
         if (active && !job->activate)
         {
-            int ret = sds_usb_retire();
+            int ret = sds_transport_retire();
             if (ret)
                 return ret;
         }
@@ -460,7 +469,7 @@ static int run_job(struct job *job)
         header_used = 0;
         atomic_clear(&abort_requested);
         active = job->activate;
-        generation = sds_usb_epoch();
+        generation = sds_transport_epoch();
         return 0;
     }
 #endif
@@ -541,7 +550,7 @@ static int submit(struct job *job)
 
 int sds_client_init(void)
 {
-    int ret = sds_usb_init();
+    int ret = sds_transport_init();
     if (!ret)
         k_sem_give(&start_worker);
     return ret;

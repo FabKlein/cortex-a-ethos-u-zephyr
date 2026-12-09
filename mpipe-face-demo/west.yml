@@ -5,6 +5,13 @@ manifest:
     url: https://github.com/zephyrproject-rtos/zephyr
     revision: 41d10b59730406bbab4ca9f1fbbe9e96aafb4966
     west-commands: scripts/west-commands.yml
+    import:
+      name-allowlist:
+        - mcuboot
+        - tf-psa-crypto
+        - tf-psa-crypto-drivers
+        - trusted-firmware-a
+        - trusted-firmware-m
   - name: cmsis
     url: https://github.com/zephyrproject-rtos/cmsis
     revision: 512cc7e895e8491696b61f7ba8066b4a182569b8
@@ -23,4 +30,4 @@ manifest:
     path: modules/lib/executorch
     submodules: true
   self:
-    path: app
+    path: mpipe-face-demo

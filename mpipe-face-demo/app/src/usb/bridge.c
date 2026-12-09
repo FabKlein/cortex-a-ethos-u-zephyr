@@ -30,10 +30,10 @@ static int transfer(bool in, void *data, size_t count, uint32_t epoch, int64_t d
     ARG_UNUSED(deadline);
     if (in)
     {
-        int ret = sds_usb_send(data, count, epoch);
+        int ret = sds_transport_send(data, count, epoch);
         return ret ? ret : (int)count;
     }
-    int ret = sds_usb_receive(data, count, epoch, 100);
+    int ret = sds_transport_receive(data, count, epoch, 100);
     return ret == -EAGAIN ? 0 : ret;
 }
 
@@ -205,7 +205,7 @@ static int transfer(bool in, void *bytes, size_t count, uint32_t epoch, int64_t 
 static bool connected(uint32_t epoch)
 {
 #ifdef CONFIG_FACE_DYNAMIC
-    return sds_usb_connected(epoch);
+    return sds_transport_connected(epoch);
 #else
     return atomic_get(&enabled) && epoch == atomic_get(&generation);
 #endif
@@ -244,7 +244,7 @@ static int bytes(bool in, void *data, size_t count, uint32_t epoch, int64_t *dea
 static uint32_t current_epoch(void)
 {
 #ifdef CONFIG_FACE_DYNAMIC
-    return sds_usb_epoch();
+    return sds_transport_epoch();
 #else
     return atomic_get(&generation);
 #endif
@@ -281,7 +281,7 @@ int usb_bridge_receive(uint8_t *frame, uint32_t *sequence, uint32_t *session)
         {
             session_open = false;
 #ifdef CONFIG_FACE_DYNAMIC
-            int ret = sds_usb_retire();
+            int ret = sds_transport_retire();
             if (ret)
                 return ret;
 #endif

@@ -7,6 +7,16 @@ configdefault KERNEL_VM_SIZE
 
 source "Kconfig.zephyr"
 
+config FACE_FVP_MEMORY
+    bool "Use the FVP RAM layout for model and frame buffers"
+
+config FACE_SDS_TCP
+    bool "Replay Arm SDS over TCP"
+    depends on NET_SOCKETS
+    help
+      Use a TCP listener for replay from a host. Camera recording is disabled.
+
+
 choice FACE_TRANSPORT
     prompt "Face pipeline transport"
     default FACE_CAMERA
@@ -17,8 +27,8 @@ config FACE_USB
     select USB_DEVICE_STACK_NEXT
     select CRC
 config FACE_SDS
-    bool "Native USB Arm SDS recording and playback"
-    select USB_DEVICE_STACK_NEXT
+    bool "Arm SDS recording and playback"
+    select USB_DEVICE_STACK_NEXT if !FACE_SDS_TCP
 config FACE_DYNAMIC
     bool "Runtime camera/LCD, USB camera and Arm SDS"
     select USB_DEVICE_STACK_NEXT
@@ -43,7 +53,7 @@ rsource "drivers/alif_usb/Kconfig.dwc3"
 
 config YOLO26_MEDIA
     bool
-    default y if FACE_CAMERA || FACE_SDS || FACE_DYNAMIC
+    default y if FACE_CAMERA || FACE_DYNAMIC || (FACE_SDS && !FACE_SDS_TCP)
     select VIDEO
     select DISPLAY if FACE_CAMERA || FACE_DYNAMIC
     select MIPI_DSI if FACE_CAMERA || FACE_DYNAMIC

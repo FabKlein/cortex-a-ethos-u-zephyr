@@ -38,11 +38,22 @@ def scratch_bytes(data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--output", type=Path, default=ROOT / "models/face/generated")
+    parser.add_argument("--output", type=Path)
+    parser.add_argument("--profile", choices=("alif", "fvp"), default="alif")
     parser.add_argument("--executorch-source", type=Path,
                         default=Path(os.environ.get("EXECUTORCH_SOURCE", ROOT.parent / "modules/lib/executorch")))
     args = parser.parse_args()
     source = ROOT / "models/face"
+    if args.profile == "fvp":
+        ini = ROOT.parent / "platforms/fvp-common/vela.ini"
+        system_config, memory_mode = "Corstone1000_FVP", "Sram_Only"
+        default_output = source / "generated-fvp"
+    else:
+        ini = ROOT / "config/ensemble_vela.ini"
+        system_config, memory_mode = "Ethos_U85_SRAM_MRAM", "Shared_Sram"
+        default_output = source / "generated"
+    if args.output is None:
+        args.output = default_output
     weights = source / "yolo26n-face.pt"
     if not weights.exists():
         import certifi
@@ -77,9 +88,9 @@ def main():
     et_identity = source_identity(et_source)
 
     torch.set_num_threads(4)
-    spec = EthosUCompileSpec("ethos-u85-256", config_ini=str(ROOT / "config/ensemble_vela.ini"),
-                            system_config="Ethos_U85_SRAM_MRAM", memory_mode="Shared_Sram")
-    print("Target: U85-256, config/ensemble_vela.ini, Ethos_U85_SRAM_MRAM, Shared_Sram", flush=True)
+    spec = EthosUCompileSpec("ethos-u85-256", config_ini=str(ini),
+                            system_config=system_config, memory_mode=memory_mode)
+    print(f"Target: U85-256, {ini}, {system_config}, {memory_mode}", flush=True)
     method = get_method(weights)
     # Keep input shape checks in a pre-hook so Arm PT2E sees no guard submodule.
     graph = torch.export.export(method.module, method.example).module(check_guards=False)
@@ -131,8 +142,8 @@ def main():
     pte_path = args.output / "face_u85_256.pte"
     pte_path.write_bytes(pte.buffer)
     metadata = {"upstream_revision": REVISION, "weights_sha256": WEIGHTS_SHA256,
-                "pte_sha256": sha256(pte_path), "ini_sha256": sha256(ROOT / "config/ensemble_vela.ini"),
-                "target": "ethos-u85-256", "system_config": "Ethos_U85_SRAM_MRAM", "memory_mode": "Shared_Sram",
+                "pte_sha256": sha256(pte_path), "ini_sha256": sha256(ini),
+                "target": "ethos-u85-256", "system_config": system_config, "memory_mode": memory_mode,
                 "input_shape": list(method.example[0].shape), "output_shapes": shapes,
                 "input_scale": float(qp_in[0]), "input_zero_point": int(qp_in[1]),
                 "output_scales": [float(q[0]) for q in qp_out], "output_zero_points": [int(q[1]) for q in qp_out],

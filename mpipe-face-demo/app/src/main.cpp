@@ -20,7 +20,9 @@ uint32_t app_npu_completed(void) { return static_cast<uint32_t>(atomic_get(&npu_
 size_t ethosu_fast_scratch_size = 0;
 unsigned char *ethosu_fast_scratch = nullptr;
 
+#ifndef CONFIG_FACE_FVP_MEMORY
 unsigned int ethosu_config_select(uint64_t address, int) { return (address & 0xA0000000ULL) != 0 ? 2U : 0U; }
+#endif
 void ethosu_inference_end(struct ethosu_driver *driver, void *)
 {
     if (driver->job.result == 0)
@@ -32,8 +34,12 @@ void ethosu_inference_end(struct ethosu_driver *driver, void *)
 
 int main()
 {
+#ifdef CONFIG_FACE_SDS_TCP
+    printk("%s mpipe face demo | Zephyr + ExecuTorch + U85-256\n", CONFIG_BOARD_TARGET);
+#else
     const char *core = IS_ENABLED(CONFIG_CPU_CORTEX_M55) ? "RTSS-HP" : "APSS";
     printk("Alif E8 %s mpipe face demo | Zephyr 4.5 + ExecuTorch + U85-256\n", core);
+#endif
 #if defined(CONFIG_FACE_PERF_AUTORECORD)
     bool profile_started = false;
 #endif

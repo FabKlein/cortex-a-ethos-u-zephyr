@@ -19,11 +19,11 @@ static bool stdio_transport;
 
 int64_t k_uptime_get(void) { return uptime; }
 
-bool sds_usb_connected(uint32_t gen) { return gen == 1; }
-uint32_t sds_usb_epoch(void) { return 1; }
-int sds_usb_init(void) { return 0; }
-int sds_usb_retire(void) { return 0; }
-int sds_usb_reconnect(void) { return 0; }
+bool sds_transport_connected(uint32_t gen) { return gen == 1; }
+uint32_t sds_transport_epoch(void) { return 1; }
+int sds_transport_init(void) { return 0; }
+int sds_transport_retire(void) { return 0; }
+int sds_transport_reconnect(void) { return 0; }
 
 static void push(struct sds_header h, const void *data)
 {
@@ -38,9 +38,9 @@ static void push(struct sds_header h, const void *data)
     }
 }
 
-int sds_usb_send(const void *data, size_t size, uint32_t gen)
+int sds_transport_send(const void *data, size_t size, uint32_t gen)
 {
-    assert(sds_usb_connected(gen));
+    assert(sds_transport_connected(gen));
     if (stdio_transport)
     {
         if (fwrite(data, 1, size, stdout) != size || fflush(stdout))
@@ -100,9 +100,9 @@ int sds_usb_send(const void *data, size_t size, uint32_t gen)
     return 0;
 }
 
-int sds_usb_receive(void *data, size_t size, uint32_t gen, int wait_ms)
+int sds_transport_receive(void *data, size_t size, uint32_t gen, int wait_ms)
 {
-    assert(sds_usb_connected(gen));
+    assert(sds_transport_connected(gen));
     if (stdio_transport)
     {
         struct pollfd fd = {.fd = STDIN_FILENO, .events = POLLIN};

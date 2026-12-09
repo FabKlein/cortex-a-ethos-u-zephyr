@@ -29,8 +29,13 @@ alignas(64) const uint8_t model[] = {
 };
 /* CPU-only method metadata; constants stay in MRAM and NPU scratch in SRAM1. */
 alignas(64) uint8_t method_pool[65536];
-__attribute__((section(".npu_arena"), aligned(64))) uint8_t planned_pool[FACE_PLANNED_BYTES];
-__attribute__((section(".npu_arena"), aligned(64))) uint8_t temp_pool[FACE_SCRATCH_BYTES];
+#ifdef CONFIG_FACE_FVP_MEMORY
+#define FACE_NPU_BUFFER alignas(64)
+#else
+#define FACE_NPU_BUFFER __attribute__((section(".npu_arena"), aligned(64)))
+#endif
+FACE_NPU_BUFFER uint8_t planned_pool[FACE_PLANNED_BYTES];
+FACE_NPU_BUFFER uint8_t temp_pool[FACE_SCRATCH_BYTES];
 /* CPU staging is cacheable SRAM0; the delegate copies it to shared scratch. */
 alignas(64) int8_t input[FACE_INPUT_SIZE * FACE_INPUT_SIZE * 3];
 int8_t lut[256];
@@ -182,7 +187,11 @@ extern "C" int32_t face_detector_run(const uint8_t *rgb, face_result *out)
     {
         return -EINVAL;
     }
+#ifdef CONFIG_TIMER_HAS_64BIT_CYCLE_COUNTER
     const uint64_t quantize_start = k_cycle_get_64();
+#else
+    const uint32_t quantize_start = k_cycle_get_32();
+#endif
     for (size_t i = 0; i < sizeof(input); ++i)
     {
         input[i] = lut[rgb[i]];
@@ -210,8 +219,12 @@ extern "C" int32_t face_detector_run(const uint8_t *rgb, face_result *out)
         return -EINVAL;
     }
     out->count = decode(b.const_data_ptr<int8_t>(), s.const_data_ptr<int8_t>(), out->boxes);
-    const uint64_t end = k_cycle_get_64();
-    out->elapsed_us = static_cast<uint32_t>(k_cyc_to_us_floor64(end - quantize_start));
+#ifdef CONFIG_TIMER_HAS_64BIT_CYCLE_COUNTER
+    out->elapsed_us = static_cast<uint32_t>(k_cyc_to_us_floor64(k_cycle_get_64() - quantize_start));
+#else
+    const uint32_t elapsed_cycles = k_cycle_get_32() - quantize_start;
+    out->elapsed_us = k_cyc_to_us_floor32(elapsed_cycles);
+#endif
     return 0;
 }
 extern "C" int face_detector_selftest(void)
