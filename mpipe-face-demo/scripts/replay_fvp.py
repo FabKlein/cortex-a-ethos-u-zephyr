@@ -193,7 +193,7 @@ def main():
     parser.add_argument("--ffmpeg", default="ffmpeg", help="FFmpeg executable with libx264")
     parser.add_argument("--port", type=int, help="Host loopback port, selected automatically by default")
     parser.add_argument("--boot-timeout", type=int, default=180, help="Boot timeout in wall seconds")
-    parser.add_argument("--replay-timeout", type=int, default=120, help="Replay timeout in wall seconds")
+    parser.add_argument("--replay-timeout", type=int, default=240, help="Replay timeout in wall seconds")
     args = parser.parse_args()
     if args.port is not None and not 1024 <= args.port <= 65535:
         parser.error("port must be between 1024 and 65535")

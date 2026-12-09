@@ -37,8 +37,11 @@ checkout, and `BUILD_DIR` to override the platform's build directory.
 - **Corstone-320** uses `platforms/fvp-corstone320/build.sh`. The launcher
   loads the Zephyr ELF directly and selects the modeled LAN91C111 controller.
   This FVP configuration uses a long PHY polling interval and periodic
-  SysTick for the simulated fixed link. Longer SDS guest-time deadlines
-  accommodate the difference between FVP time and host TCP transfer time.
+  SysTick for the simulated fixed link.
+
+Both FVPs use longer SDS guest-time deadlines to accommodate the difference
+between simulated time and host TCP transfer time. The replay script enforces
+a host wall-time deadline.
 
 Run the same three-frame check on either build. The script uses
 `sdsio-server`, `sds-check` and FFmpeg on PATH. It selects a host loopback
