@@ -12,6 +12,7 @@ template_root=$app
 build_dir=${BUILD_DIR:-"$workspace/build-$(basename "$platform")"}
 model_dir=${FACE_MODEL_DIR:-"$app/models/face/generated-fvp"}
 : "${ARMFVP_BIN_PATH:?Set ARMFVP_BIN_PATH to the installed FVP binary directory}"
+export EXECUTORCH_CODEGEN_PYTHON="$et_python"
 export PYTHONPATH="$et_root/src${PYTHONPATH:+:$PYTHONPATH}"
 cd "$workspace"
 config="$common/replay.conf;$platform/replay.conf"

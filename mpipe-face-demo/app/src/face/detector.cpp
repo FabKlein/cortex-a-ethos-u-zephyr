@@ -138,7 +138,7 @@ uint32_t decode(const int8_t *box, const int8_t *score, face_box *out)
 } // namespace
 extern "C" int32_t face_detector_init(void)
 {
-    if (!device_is_ready(DEVICE_DT_GET(DT_NODELABEL(ethosu1))))
+    if (!device_is_ready(DEVICE_DT_GET_ONE(arm_ethos_u)))
     {
         printk("FAIL: U85 device is not ready\n");
         return -ENODEV;

@@ -338,10 +338,12 @@ static void run_sds_controller(void)
         }
 
         ret = sds_session_open(requested);
+#ifndef CONFIG_FACE_SDS_TCP
         if (!ret && requested == SDS_RECORD)
         {
             ret = face_camera_init();
         }
+#endif
         if (ret)
         {
             FACE_STATUS_UPDATE(face_status.error = ret);
