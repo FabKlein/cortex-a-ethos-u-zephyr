@@ -1,0 +1,29 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+/ {
+	chosen {
+		zephyr,sram = &ddr4;
+	};
+};
+
+&eth0 {
+	/delete-property/ compatible;
+	/delete-property/ interrupts;
+
+	ethernet {
+		compatible = "smsc,lan91c111";
+		interrupt-parent = <&nvic>;
+		interrupts = <49 3>;
+		phy-handle = <&cs320_eth_phy>;
+	};
+
+	mdio {
+		compatible = "smsc,lan91c111-mdio";
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		cs320_eth_phy: ethernet-phy@0 {
+			compatible = "ethernet-phy";
+			reg = <0>;
+		};
+	};
+};
