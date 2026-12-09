@@ -2,7 +2,7 @@ name: Alif E8 Zephyr firmware
 
 on:
   push:
-    branches: [main]
+    branches: [main, mpipe-platforms]
     paths:
       - 'mpipe-face-demo/**'
       - '.github/workflows/alif-e8-zephyr.yml'
