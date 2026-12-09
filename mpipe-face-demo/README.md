@@ -58,10 +58,14 @@ python3 scripts/replay_fvp.py --platform "$platform" \
 ## GitHub Actions
 
 The firmware workflow builds Alif APSS and RTSS-HP and both Corstone FVP
-variants. The Corstone-320 replay job downloads the built ELF, runs the
-simulator from Zephyr's published CI container, and uses stock SDS 3.1.0 to
-play the three NASA frames and record Panel, Detections, and Metrics over
-Ethernet. The Corstone-1000-A320 job checks the sysbuild boot images.
+variants. Both FVP jobs use stock SDS 3.1.0 to play three NASA frames and
+record Panel, Detections, and Metrics over Ethernet.
+
+- Corstone-320 downloads the built Zephyr ELF and runs the simulator from
+  Zephyr's published CI container.
+- Corstone-1000-A320 downloads the sysbuild boot images and generated launch
+  configuration. It verifies the SHA-256 of Arm's public 11.31 A320 simulator
+  archive and boots the copied images on the replay runner.
 
 A replay passes when the target and server close the session cleanly, all
 three streams pass SDS Check, and records align at 0, 200, and 400 ms. Each

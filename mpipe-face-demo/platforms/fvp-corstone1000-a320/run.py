@@ -46,13 +46,38 @@ def main():
     commands = []
     for ninja in build.glob("*/build.ninja"):
         for line in ninja.read_text().splitlines():
-            if "COMMAND = cd " in line and "/bin/FVP_Corstone-1000-A320 " in line:
+            if "COMMAND = cd " in line and "se.trustedBootROMloader.fname=" in line:
                 command = shlex.split(line.split(" && ", 1)[1])
                 commands.append((command, ninja.parent / "zephyr/zephyr.elf"))
     if len(commands) != 1:
-        parser.error("expected one generated Corstone-1000 A320 Ethernet run command")
+        parser.error("expected one generated Corstone-1000 A320 run command")
 
     (command, elf), = commands
+    if fvp_bin := os.environ.get("ARMFVP_BIN_PATH"):
+        command[0] = str(Path(fvp_bin).resolve() / "FVP_Corstone-1000-A320")
+    if not os.access(command[0], os.X_OK):
+        parser.error("A320 FVP executable unavailable. Set ARMFVP_BIN_PATH.")
+
+    # The build job can run on another machine. Resolve the boot images here.
+    firmware = build / "firmware"
+    for name, parameter, retain_address in (
+        ("bl1.bin", "se.trustedBootROMloader.fname=", False),
+        ("cs1000.bin", "board.flash0=", True),
+    ):
+        image = firmware / name
+        if not image.is_file():
+            parser.error(f"missing boot image: {image}")
+        index = next((i for i, value in enumerate(command) if value.startswith(parameter)), None)
+        if index is None:
+            parser.error(f"generated run command is missing {parameter}")
+        suffix = ""
+        if retain_address:
+            _, separator, address = command[index].rpartition("@")
+            if not separator or not address:
+                parser.error("generated run command is missing the flash load address")
+            suffix = f"@{address}"
+        command[index] = f"{parameter}{image}{suffix}"
+
     # The generic Zephyr runner uses bp.*, while this model uses board.*.
     for index in reversed(range(1, len(command))):
         if command[index - 1] == "-C" and command[index].startswith(

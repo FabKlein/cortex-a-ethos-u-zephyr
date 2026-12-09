@@ -139,12 +139,32 @@ jobs:
           path: ${{ env.ALIF_WORKSPACE }}/build-fvp-corstone320/zephyr/zephyr.elf
           if-no-files-found: error
 
+      - name: Upload Corstone-1000-A320 boot images for replay
+        if: matrix.profile == 'fvp'
+        uses: actions/upload-artifact@v4
+        with:
+          name: corstone-1000-a320-firmware
+          path: |
+            ${{ env.ALIF_WORKSPACE }}/build-fvp-corstone1000-a320/app/build.ninja
+            ${{ env.ALIF_WORKSPACE }}/build-fvp-corstone1000-a320/firmware/bl1.bin
+            ${{ env.ALIF_WORKSPACE }}/build-fvp-corstone1000-a320/firmware/cs1000.bin
+          if-no-files-found: error
+
   replay:
-    name: Corstone-320 headless SDS replay and capture
+    name: ${{ matrix.target }} headless SDS replay and capture
     needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: corstone-320
+            platform: fvp-corstone320
+          - target: corstone-1000-a320
+            platform: fvp-corstone1000-a320
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     env:
+      FVP_TARGET: ${{ matrix.target }}
       FVP_IMAGE: ghcr.io/zephyrproject-rtos/ci:v0.29.4
     steps:
       - uses: actions/checkout@v7
@@ -157,28 +177,49 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: corstone-320-firmware
-          path: ${{ runner.temp }}/corstone-320/zephyr
+          name: ${{ matrix.target }}-firmware
+          path: ${{ runner.temp }}/${{ matrix.target }}${{ matrix.target == 'corstone-320' && '/zephyr' || '' }}
 
-      - name: Prepare simulator and SDS utilities
+      - name: Prepare Corstone-320 simulator
+        if: matrix.target == 'corstone-320'
         shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends ffmpeg libusb-1.0-0
           docker pull "$FVP_IMAGE"
           # The Zephyr CI image includes the FVP and its Python 3.9 runtime.
           # Host networking lets SDSIO-Server reach the model's loopback forward.
-          mkdir -p "$RUNNER_TEMP/fvp-bin" "$RUNNER_TEMP/sds-tools"
+          mkdir -p "$RUNNER_TEMP/fvp-bin"
           cat > "$RUNNER_TEMP/fvp-bin/FVP_Corstone_SSE-320" <<'SH'
           #!/bin/sh
           set -eu
           exec docker run --rm --network host \
-            --mount "type=bind,source=$RUNNER_TEMP/corstone-320,target=$RUNNER_TEMP/corstone-320" \
+            --mount "type=bind,source=$RUNNER_TEMP/$FVP_TARGET,target=$RUNNER_TEMP/$FVP_TARGET" \
             --workdir "$PWD" --entrypoint /usr/local/bin/FVP_Corstone_SSE-320 "$FVP_IMAGE" "$@"
           SH
           chmod +x "$RUNNER_TEMP/fvp-bin/FVP_Corstone_SSE-320"
           echo "ARMFVP_BIN_PATH=$RUNNER_TEMP/fvp-bin" >> "$GITHUB_ENV"
 
+      - name: Prepare Corstone-1000-A320 simulator
+        if: matrix.target == 'corstone-1000-a320'
+        shell: bash
+        run: |
+          version=11.31.cs1000_a320_2
+          model="FVP_Corstone_1000-A320_$version"
+          base=https://developer.arm.com/-/cdn-downloads/permalink/FVPs-Corstone-IoT
+          archive="$RUNNER_TEMP/$model.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            "$base/Corstone-1000-with-Cortex-A320/${model}_Linux_x86.tar.gz" -o "$archive"
+          # SHA256 published by the upstream meta-arm FVP recipe.
+          printf '%s  %s\n' f84b973efa6a65c76ae7038a281b592836081fea1920eb90fa9ca983f177a1f2 "$archive" |
+            sha256sum --check
+          tar -xzf "$archive" -C "$RUNNER_TEMP"
+          echo "ARMFVP_BIN_PATH=$RUNNER_TEMP/$model/bin" >> "$GITHUB_ENV"
+
+      - name: Prepare SDS utilities
+        shell: bash
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends ffmpeg libusb-1.0-0
+          mkdir -p "$RUNNER_TEMP/sds-tools"
           curl --fail --silent --show-error --location --retry 3 \
             https://codeload.github.com/ARM-software/SDS-Framework/tar.gz/refs/tags/v3.1.0 |
             tar -xz --strip-components=2 -C "$RUNNER_TEMP/sds-tools" \
@@ -199,8 +240,8 @@ jobs:
           python "$demo/app/scripts/prepare_sds_reference.py" \
             --input "$RUNNER_TEMP/nasa/faces-10s.rgb565" \
             --output "$RUNNER_TEMP/nasa/Input.reference.0.sds"
-          python "$demo/scripts/replay_fvp.py" --platform fvp-corstone320 \
-            --build "$RUNNER_TEMP/corstone-320" \
+          python "$demo/scripts/replay_fvp.py" --platform "${{ matrix.platform }}" \
+            --build "$RUNNER_TEMP/$FVP_TARGET" \
             --reference "$RUNNER_TEMP/nasa/Input.reference.0.sds" \
             --expected-detections "$demo/scripts/fixtures/nasa-face-boxes.json" \
             --output "$RUNNER_TEMP/sds-replay" 2>&1 | tee "$RUNNER_TEMP/sds-replay.log"
@@ -209,7 +250,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: corstone-320-sds-replay
+          name: ${{ matrix.target }}-sds-replay
           path: |
             ${{ runner.temp }}/sds-replay/
             ${{ runner.temp }}/sds-replay.log
