@@ -1,0 +1,218 @@
+From c986f6b51f38fa15753168bae3edc7c5ddf2c90d Mon Sep 17 00:00:00 2001
+From: Nicolas Pitre <npitre@baylibre.com>
+Date: Tue, 24 Feb 2026 16:29:04 -0500
+Subject: [PATCH 2/5] drivers: ethos_u: add Cortex-A (MMU) support
+
+The Ethos-U driver assumed a Cortex-M without an MMU. On a Cortex-A with
+an MMU:
+
+- The NPU registers must be mapped before use. ethos_u_arm.c now uses
+  DEVICE_MMIO_ROM/RAM/MAP/GET, which maps them with an MMU and keeps the
+  physical address without one.
+- The NPU reads command streams and tensors with physical addresses.
+  With CONFIG_MMU, override the core driver's weak
+  ethosu_address_remap() to translate them with k_mem_phys_addr().
+- The core driver includes <cmsis_compiler.h> for __WFE() and __SEV().
+  The CMSIS Core header uses Cortex-M builtins such as
+  __builtin_arm_get_fpscr, which fail to compile on AArch64 with GCC 14
+  and later. On AArch64, a shim header provides only __WFE() and
+  __SEV().
+
+Signed-off-by: Nicolas Pitre <npitre@baylibre.com>
+---
+ .../misc/ethos_u/cmsis_shim/cmsis_compiler.h  | 29 +++++++++++++++
+ drivers/misc/ethos_u/ethos_u_arm.c            | 37 ++++++++++++++-----
+ drivers/misc/ethos_u/ethos_u_common.c         | 15 ++++++++
+ modules/hal_ethos_u/CMakeLists.txt            |  7 ++++
+ 4 files changed, 78 insertions(+), 10 deletions(-)
+ create mode 100644 drivers/misc/ethos_u/cmsis_shim/cmsis_compiler.h
+
+diff --git a/drivers/misc/ethos_u/cmsis_shim/cmsis_compiler.h b/drivers/misc/ethos_u/cmsis_shim/cmsis_compiler.h
+new file mode 100644
+index 0000000000000..25e4f26e28f51
+--- /dev/null
++++ b/drivers/misc/ethos_u/cmsis_shim/cmsis_compiler.h
+@@ -0,0 +1,29 @@
++/*
++ * Copyright (c) 2026 BayLibre SAS
++ * SPDX-License-Identifier: Apache-2.0
++ *
++ * <cmsis_compiler.h> replacement for AArch64.
++ *
++ * The Ethos-U core driver includes <cmsis_compiler.h> for __WFE() and __SEV().
++ * The CMSIS Core header uses Cortex-M builtins such as __builtin_arm_get_fpscr,
++ * which fail to compile on AArch64 with GCC 14 and later. Other architectures
++ * get the CMSIS Core header.
++ */
++
++#ifndef ETHOS_U_CMSIS_SHIM_H_
++#define ETHOS_U_CMSIS_SHIM_H_
++
++#ifdef __aarch64__
++
++#ifndef __WFE
++#define __WFE() __asm__ volatile("wfe" ::: "memory")
++#endif
++#ifndef __SEV
++#define __SEV() __asm__ volatile("sev" ::: "memory")
++#endif
++
++#else
++#include_next <cmsis_compiler.h>
++#endif
++
++#endif /* ETHOS_U_CMSIS_SHIM_H_ */
+diff --git a/drivers/misc/ethos_u/ethos_u_arm.c b/drivers/misc/ethos_u/ethos_u_arm.c
+index f2ab36d0906ca..551a53df50341 100644
+--- a/drivers/misc/ethos_u/ethos_u_arm.c
++++ b/drivers/misc/ethos_u/ethos_u_arm.c
+@@ -8,6 +8,7 @@
+ #include <zephyr/init.h>
+ #include <zephyr/device.h>
+ #include <zephyr/devicetree.h>
++#include <zephyr/sys/device_mmio.h>
+ #include <zephyr/logging/log.h>
+ #include <zephyr/sys/sys_io.h>
+ #include <zephyr/sys/util.h>
+@@ -149,6 +150,20 @@ static inline void ethosu_ta_apply(const struct ethosu_ta_cfg *c)
+ 	sys_write32(c->histcnt, base + TA_HISTCNT);
+ }
+ 
++struct ethosu_arm_config {
++	DEVICE_MMIO_ROM;
++	bool secure_enable;
++	bool privilege_enable;
++	void (*irq_config)(void);
++	const void *fast_mem_base;
++	size_t fast_mem_size;
++};
++
++struct ethosu_arm_data {
++	DEVICE_MMIO_RAM;
++	struct ethosu_driver drv;
++};
++
+ /* DT helpers: use fast-memory-region if present; else NULL/0. */
+ #define ETHOSU_FAST_BASE(n)                                                                        \
+ 	COND_CODE_1(DT_INST_NODE_HAS_PROP(n, fast_memory_region), \
+@@ -162,7 +177,7 @@ static inline void ethosu_ta_apply(const struct ethosu_ta_cfg *c)
+ 
+ void ethosu_zephyr_irq_handler(const struct device *dev)
+ {
+-	struct ethosu_data *data = dev->data;
++	struct ethosu_arm_data *data = dev->data;
+ 	struct ethosu_driver *drv = &data->drv;
+ 
+ 	ethosu_irq_handler(drv);
+@@ -170,14 +185,16 @@ void ethosu_zephyr_irq_handler(const struct device *dev)
+ 
+ static int ethosu_zephyr_init(const struct device *dev)
+ {
+-	const struct ethosu_dts_info *config = dev->config;
+-	struct ethosu_data *data = dev->data;
++	const struct ethosu_arm_config *config = dev->config;
++	struct ethosu_arm_data *data = dev->data;
+ 	struct ethosu_driver *drv = &data->drv;
+ 	struct ethosu_driver_version version;
+ 
++	DEVICE_MMIO_MAP(dev, K_MEM_CACHE_NONE);
++
+ 	LOG_DBG("Ethos-U DTS info. base_address=%p, fast_mem=%p, fast_size=%zu, secure_enable=%u, "
+ 		"privilege_enable=%u",
+-		config->base_addr, config->fast_mem_base, config->fast_mem_size,
++		(void *)DEVICE_MMIO_GET(dev), config->fast_mem_base, config->fast_mem_size,
+ 		config->secure_enable, config->privilege_enable);
+ 
+ 	ethosu_get_driver_version(&version);
+@@ -189,8 +206,8 @@ static int ethosu_zephyr_init(const struct device *dev)
+ 		ethosu_ta_apply(&g_ta_cfgs[i]);
+ 	}
+ 
+-	if (ethosu_init(drv, config->base_addr, config->fast_mem_base, config->fast_mem_size,
+-			config->secure_enable, config->privilege_enable)) {
++	if (ethosu_init(drv, (void *)DEVICE_MMIO_GET(dev), config->fast_mem_base,
++			config->fast_mem_size, config->secure_enable, config->privilege_enable)) {
+ 		LOG_ERR("Failed to initialize NPU with ethosu_init().");
+ 		return -EINVAL;
+ 	}
+@@ -201,7 +218,7 @@ static int ethosu_zephyr_init(const struct device *dev)
+ }
+ 
+ #define ETHOSU_DEVICE_INIT(n)                                                                      \
+-	static struct ethosu_data ethosu_data_##n;                                                 \
++	static struct ethosu_arm_data ethosu_data_##n;                                             \
+                                                                                                    \
+ 	static void ethosu_zephyr_irq_config_##n(void)                                             \
+ 	{                                                                                          \
+@@ -210,8 +227,8 @@ static int ethosu_zephyr_init(const struct device *dev)
+ 		irq_enable(DT_INST_IRQN(n));                                                       \
+ 	}                                                                                          \
+                                                                                                    \
+-	static const struct ethosu_dts_info ethosu_dts_info_##n = {                                \
+-		.base_addr = (void *)DT_INST_REG_ADDR(n),                                          \
++	static const struct ethosu_arm_config ethosu_config_##n = {                                \
++		DEVICE_MMIO_ROM_INIT(DT_DRV_INST(n)),                                              \
+ 		.secure_enable = DT_INST_PROP(n, secure_enable),                                   \
+ 		.privilege_enable = DT_INST_PROP(n, privilege_enable),                             \
+ 		.irq_config = &ethosu_zephyr_irq_config_##n,                                       \
+@@ -219,7 +236,7 @@ static int ethosu_zephyr_init(const struct device *dev)
+ 		.fast_mem_size = ETHOSU_FAST_SIZE(n),                                              \
+ 	};                                                                                         \
+                                                                                                    \
+-	DEVICE_DT_INST_DEFINE(n, ethosu_zephyr_init, NULL, &ethosu_data_##n, &ethosu_dts_info_##n, \
++	DEVICE_DT_INST_DEFINE(n, ethosu_zephyr_init, NULL, &ethosu_data_##n, &ethosu_config_##n,   \
+ 			      POST_KERNEL, CONFIG_KERNEL_INIT_PRIORITY_DEFAULT, NULL);
+ 
+ DT_INST_FOREACH_STATUS_OKAY(ETHOSU_DEVICE_INIT);
+diff --git a/drivers/misc/ethos_u/ethos_u_common.c b/drivers/misc/ethos_u/ethos_u_common.c
+index c46cfc70df1da..b508f7d66f46c 100644
+--- a/drivers/misc/ethos_u/ethos_u_common.c
++++ b/drivers/misc/ethos_u/ethos_u_common.c
+@@ -10,6 +10,7 @@
+ #include <zephyr/kernel.h>
+ #include <zephyr/sys/util.h>
+ #include <zephyr/cache.h>
++#include <zephyr/kernel/mm.h>
+ 
+ #include <ethosu_driver.h>
+ 
+@@ -102,6 +103,20 @@ int ethosu_semaphore_give(void *sem)
+ 	return 0;
+ }
+ 
++/*
++ * The NPU accesses memory with physical addresses. With an MMU, translate the
++ * CPU's virtual addresses. Without one, the weak default in the core driver's
++ * ethosu_driver.c returns the address unchanged.
++ */
++
++#if defined(CONFIG_MMU)
++uint64_t ethosu_address_remap(uint64_t address, int index)
++{
++	ARG_UNUSED(index);
++	return (uint64_t)k_mem_phys_addr((void *)(uintptr_t)address);
++}
++#endif
++
+ #if defined(CONFIG_ETHOS_U_DCACHE)
+ void ethosu_flush_dcache(const uint64_t *base_addr,
+ 						 const size_t *base_addr_size,
+diff --git a/modules/hal_ethos_u/CMakeLists.txt b/modules/hal_ethos_u/CMakeLists.txt
+index 6a476310e3c09..c1be0682cb052 100644
+--- a/modules/hal_ethos_u/CMakeLists.txt
++++ b/modules/hal_ethos_u/CMakeLists.txt
+@@ -26,6 +26,13 @@ if(CONFIG_ETHOS_U AND CONFIG_MULTITHREADING)
+ 
+     add_subdirectory(${ZEPHYR_CURRENT_MODULE_DIR} ethos-u-core-driver)
+ 
++  # On AArch64, the core driver gets the <cmsis_compiler.h> shim from
++  # cmsis_shim/ instead of the CMSIS Core header.
++  if(CONFIG_ARM64)
++    target_include_directories(ethosu_core_driver BEFORE PRIVATE
++      ${ZEPHYR_BASE}/drivers/misc/ethos_u/cmsis_shim)
++  endif()
++
+     target_link_libraries(ethosu_core_driver PUBLIC
+        zephyr_interface)
+ 
+

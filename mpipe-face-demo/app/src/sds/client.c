@@ -75,8 +75,10 @@ static void publish_mode(void)
     enum sds_mode requested = SDS_IDLE;
     if ((flags & (SDS_START | SDS_ALIVE)) == (SDS_START | SDS_ALIVE))
         requested = flags & SDS_PLAYBACK ? SDS_PLAY : SDS_RECORD;
-    if (IS_ENABLED(CONFIG_FACE_SDS_TCP) && requested == SDS_RECORD)
+#ifdef CONFIG_FACE_SDS_TCP
+    if (requested == SDS_RECORD)
         requested = SDS_IDLE;
+#endif
     atomic_set(&host_mode, requested);
 }
 

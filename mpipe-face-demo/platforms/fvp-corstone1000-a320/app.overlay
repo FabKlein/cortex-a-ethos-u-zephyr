@@ -1,0 +1,40 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#include <zephyr/dt-bindings/interrupt-controller/arm-gic.h>
+
+&{/soc} {
+	ethernet@40100000 {
+		reg = <0x40100000 0x100000>;
+
+		ethernet {
+			compatible = "smsc,lan91c111";
+			interrupts = <GIC_SPI 116 IRQ_TYPE_LEVEL IRQ_DEFAULT_PRIORITY>;
+			phy-handle = <&eth_phy>;
+		};
+
+		mdio {
+			compatible = "smsc,lan91c111-mdio";
+			#address-cells = <1>;
+			#size-cells = <0>;
+
+			eth_phy: ethernet-phy@0 {
+				compatible = "ethernet-phy";
+				reg = <0>;
+			};
+		};
+	};
+};
+/ {
+	ethosu {
+		#address-cells = <1>;
+		#size-cells = <1>;
+		interrupt-parent = <&gic>;
+		ranges;
+
+		ethosu0: ethosu@1a050000 {
+			compatible = "arm,ethos-u";
+			reg = <0x1a050000 0x4000>;
+			interrupts = <GIC_SPI 16 IRQ_TYPE_LEVEL IRQ_DEFAULT_PRIORITY>;
+			status = "okay";
+		};
+	};
+};
