@@ -5,6 +5,8 @@
 import argparse
 from contextlib import contextmanager, suppress
 from itertools import islice
+import json
+import math
 import os
 from pathlib import Path
 import re
@@ -18,6 +20,13 @@ import time
 
 BLOCK = struct.Struct("<II")
 METRICS = struct.Struct("<III")
+DETECTION = struct.Struct("<5f")
+DETECTOR_SIZE = 416
+MIN_FACE_CONFIDENCE = 0.65
+MIN_FACE_IOU = 0.75
+
+SLOTS = (0, 200, 400)
+STREAMS = ("Panel", "Detections", "Metrics")
 
 
 def records(path):
@@ -30,10 +39,30 @@ def records(path):
             yield slot, payload
 
 
-def validate(reference, output, *, expected_slots=range(0, 10000, 200), expected_faces=None):
+def valid_box(box):
+    x1, y1, x2, y2 = box
+    return 0 <= x1 < x2 <= DETECTOR_SIZE and 0 <= y1 < y2 <= DETECTOR_SIZE
+
+
+def box_iou(box, expected):
+    x1, y1, x2, y2 = box
+    ex1, ey1, ex2, ey2 = expected
+    overlap = max(0, min(x2, ex2) - max(x1, ex1)) * max(0, min(y2, ey2) - max(y1, ey1))
+    union = (x2 - x1) * (y2 - y1) + (ex2 - ex1) * (ey2 - ey1) - overlap
+    return overlap / union
+
+
+def validate(reference, output, *, expected_detections=None):
     slots = [slot for slot, _ in records(reference)]
-    if slots != list(expected_slots):
+    if slots != list(SLOTS):
         raise ValueError("Reference has unexpected timeslots")
+    if expected_detections is not None:
+        if not isinstance(expected_detections, dict) or set(expected_detections) != {str(slot) for slot in slots}:
+            raise ValueError("Expected detections must cover the replay timeslots")
+        if any(not isinstance(box, list) or len(box) != 4
+               or not all(isinstance(value, (float, int)) for value in box)
+               or not valid_box(box) for box in expected_detections.values()):
+            raise ValueError("Expected face boxes must be inside the detector image")
 
     def stream(name):
         return records(output / f"{name}.reference.0.p.sds")
@@ -46,21 +75,34 @@ def validate(reference, output, *, expected_slots=range(0, 10000, 200), expected
         detection_slot, boxes = detections
         metrics_slot, payload = metrics
         sequence, count, detector_us = METRICS.unpack(payload)
-        if panel_slot != detection_slot or panel_slot != metrics_slot:
+        if index > len(slots) or panel_slot != slots[index - 1] or panel_slot != detection_slot or panel_slot != metrics_slot:
             raise ValueError(f"Streams disagree on timeslot for frame {index}")
-        if len(pixels) != 768000 or len(boxes) != count * 20 or sequence != index:
+        if len(pixels) != 768000 or len(boxes) != count * DETECTION.size or sequence != index:
             raise ValueError(f"Invalid panel, detections, or metrics for frame {index}")
         if not count or not detector_us:
             raise ValueError(f"Missing face detection or detector timing for frame {index}")
-        if expected_faces is not None and count != expected_faces:
-            raise ValueError(f"Frame {index} reported {count} faces, expected {expected_faces}")
+        if count != 1:
+            raise ValueError(f"Frame {index} reported {count} faces, expected one")
+        *box, confidence = DETECTION.unpack(boxes)
+        if not all(math.isfinite(value) for value in (*box, confidence)) or not valid_box(box):
+            raise ValueError(f"Frame {index} has an invalid face box or confidence")
+        if not 0 < confidence <= 1:
+            raise ValueError(f"Frame {index} has an invalid face confidence {confidence:.3f}")
+        if expected_detections is not None:
+            overlap = box_iou(box, expected_detections[str(panel_slot)])
+            print(f"Frame {index} at {panel_slot} ms: confidence {confidence:.3f}, IoU {overlap:.3f}",
+                  flush=True)
+            if confidence < MIN_FACE_CONFIDENCE or overlap < MIN_FACE_IOU:
+                raise ValueError(
+                    f"Frame {index} requires confidence >= {MIN_FACE_CONFIDENCE:.2f} "
+                    f"and face-box IoU >= {MIN_FACE_IOU:.2f}"
+                )
         observed.append(panel_slot)
     if observed != slots:
         raise ValueError(f"Replay returned {len(observed)} aligned frames, expected {len(slots)}")
     print(f"Verified {len(observed)} aligned Panel, Detections, and Metrics records")
 
-SLOTS = (0, 200, 400)
-STREAMS = ("Panel", "Detections", "Metrics")
+
 READY = "mpipe READY: SDSIO Ethernet replay"
 METRICS_CLOSED = re.compile(r"^Closed:\s+Metrics\b", re.MULTILINE)
 SCRIPTS = Path(__file__).resolve().parent
@@ -153,14 +195,17 @@ def replay(args, config, port):
                     if server.poll() not in (None, 0):
                         raise RuntimeError(f"SDSIO server failed ({server.returncode})")
                     return time.monotonic() - start
-                if server.poll() is not None or fvp.poll() is not None:
+                if server.poll() not in (None, 0) or fvp.poll() is not None:
                     raise RuntimeError("Replay exited before all streams closed successfully")
                 time.sleep(0.2)
             raise TimeoutError("Replay did not close successfully before the timeout")
 
 
 def capture(args, input_file):
-    validate(input_file, args.output, expected_slots=SLOTS, expected_faces=1)
+    expected = None
+    if args.expected_detections is not None:
+        expected = json.loads(args.expected_detections.read_text(encoding="utf-8"))
+    validate(input_file, args.output, expected_detections=expected)
     with (args.output / "sds-check.log").open("w", encoding="utf-8") as report:
         for stream in STREAMS:
             recording = args.output / f"{stream}.reference.0.p.sds"
@@ -188,6 +233,8 @@ def main():
     parser.add_argument("--build", required=True, type=Path, help="Platform build directory")
     parser.add_argument("--reference", required=True, type=Path, help="NASA Input.reference.0.sds")
     parser.add_argument("--output", required=True, type=Path, help="New artifact directory")
+    parser.add_argument("--expected-detections", type=Path,
+                        help="JSON mapping replay timeslots to expected [x1, y1, x2, y2] face boxes")
     parser.add_argument("--sdsio-server", default="sdsio-server")
     parser.add_argument("--sds-check", default="sds-check")
     parser.add_argument("--ffmpeg", default="ffmpeg", help="FFmpeg executable with libx264")

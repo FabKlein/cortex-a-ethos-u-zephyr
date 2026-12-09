@@ -54,3 +54,22 @@ python3 scripts/replay_fvp.py --platform "$platform" \
   --build "$ALIF_WORKSPACE/build-$platform" \
   --reference /path/to/Input.reference.0.sds --output /path/to/new-output
 ```
+
+## GitHub Actions
+
+The firmware workflow builds Alif APSS and RTSS-HP and both Corstone FVP
+variants. The Corstone-320 replay job downloads the built ELF, runs the
+simulator from Zephyr's published CI container, and uses stock SDS 3.1.0 to
+play the three NASA frames and record Panel, Detections, and Metrics over
+Ethernet. The Corstone-1000-A320 job checks the sysbuild boot images.
+
+A replay passes when the target and server close the session cleanly, all
+three streams pass SDS Check, and records align at 0, 200, and 400 ms. Each
+frame must contain one face, a positive detector time, and a finite box inside
+the 416 × 416 input. Confidence must be at least 0.65 and intersection over
+union must be at least 0.75 against the [reference boxes](scripts/fixtures/nasa-face-boxes.json)
+from the validated NASA replay. The host logs each frame's confidence and
+overlap, and CI uploads the recordings, panel MP4, and logs.
+
+Add `--expected-detections scripts/fixtures/nasa-face-boxes.json` to the local
+replay command above to apply the same position check.
