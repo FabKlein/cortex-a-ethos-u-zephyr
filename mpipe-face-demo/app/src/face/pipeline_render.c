@@ -180,9 +180,11 @@ int face_overlay_frame(struct mpipe_pad *pad, struct net_buf *in, struct net_buf
              rendered_valid ? rendered_result.elapsed_us / 1000 : 0);
     face_text(panel, 36, DETECTOR_STATUS_Y, text);
     struct face_pipeline_status status = face_status_snapshot();
+    const char *transport = IS_ENABLED(CONFIG_FACE_SDS_TCP) ? "SDS" : (face_lcd_mode() ? "LCD" : "USB");
     snprintf(text,
              sizeof(text),
-             (face_lcd_mode() ? "LCD %u FPS  CPU %d%%" : "USB %u FPS  CPU %d%%"),
+             "%s %u FPS  CPU %d%%",
+             transport,
              status.display_fps_milli / 1000,
              status.cpu_permille / 10);
     face_text(panel, 36, PIPELINE_STATUS_Y, text);
