@@ -65,14 +65,23 @@ jobs:
           west update
           python mpipe-face-demo/app/scripts/apply_patches.py .
           python -m pip install -r zephyr/scripts/requirements-base.txt
-          toolchains=(arm-zephyr-eabi)
           if [ "${{ matrix.profile }}" = fvp ]; then
             git -C zephyr apply ../mpipe-face-demo/platforms/fvp-corstone1000-a320/zephyr-fvp-ethos-u-mmu.patch
             python -m pip install cryptography intelhex cbor2 click jinja2 libclang pyhsslms
+          fi
+
+      - name: Install Zephyr SDK
+        env:
+          SDK_GITHUB_TOKEN: ${{ github.token }}
+        run: |
+          cd "$ALIF_WORKSPACE"
+          source .venv-zephyr/bin/activate
+          toolchains=(arm-zephyr-eabi)
+          if [ "${{ matrix.profile }}" = fvp ]; then
             toolchains+=(aarch64-zephyr-elf)
           fi
           west sdk install --version 1.0.1 --install-dir "$ZEPHYR_SDK_INSTALL_DIR" \
-            --gnu-toolchains "${toolchains[@]}"
+            --personal-access-token "$SDK_GITHUB_TOKEN" --gnu-toolchains "${toolchains[@]}"
 
       - name: Install the U85 exporter and host codegen
         env:
