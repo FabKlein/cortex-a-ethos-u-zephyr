@@ -5,6 +5,9 @@ list(APPEND DTS_ROOT ${CMAKE_CURRENT_SOURCE_DIR})
 list(APPEND DTS_ROOT ${CMAKE_CURRENT_SOURCE_DIR}/drivers/alif_media)
 find_package(Zephyr REQUIRED HINTS $ENV{ZEPHYR_BASE})
 project(mpipe_face_demo LANGUAGES C CXX)
+if(CONFIG_FACE_SDS_TCP AND NOT (CONFIG_FACE_SDS AND CONFIG_NET_SOCKETS))
+  message(FATAL_ERROR "TCP replay requires FACE_SDS and NET_SOCKETS")
+endif()
 
 # Keep generated linker includes within the build tree, including when source
 # and build directories use different filesystem aliases (e.g. macOS /tmp).

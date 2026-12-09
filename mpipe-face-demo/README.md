@@ -7,6 +7,8 @@ detect faces and combine the resulting boxes with the source frames in mpipe.
 | --- | --- |
 | Alif Ensemble E8 APSS | `sh platforms/alif-e8-apss/build.sh` |
 | Alif Ensemble E8 RTSS-HP | `sh platforms/alif-e8-rtss-hp/build.sh` |
+| Corstone-1000-A320 FVP | `sh platforms/fvp-corstone1000-a320/build.sh` |
+| Corstone-320 FVP | `sh platforms/fvp-corstone320/build.sh` |
 
 Run these entry points from the demo directory after following the
 [pinned workspace setup](app/docs/setup.md). The Alif builds select the

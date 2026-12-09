@@ -51,5 +51,5 @@
 /* RTSS-HP NVIC routing from the Ensemble E8 device headers. */
 #define E8_MEDIA_IRQ(n) n 0
 #define E8_USB_IRQ 101 0
-#include "e8-media.dtsi"
-#include "e8-usb.dtsi"
+#include "../../app/boards/e8-media.dtsi"
+#include "../../app/boards/e8-usb.dtsi"

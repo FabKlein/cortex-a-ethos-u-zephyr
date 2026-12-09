@@ -12,7 +12,6 @@ config FACE_FVP_MEMORY
 
 config FACE_SDS_TCP
     bool "Replay Arm SDS over TCP"
-    depends on NET_SOCKETS
     help
       Use a TCP listener for replay from a host. Camera recording is disabled.
 
