@@ -18,6 +18,15 @@ sh scripts/build_rtss_hp.sh
 The board target is `ensemble_e8_dk/ae822fa0e5597ls0/rtss_hp` and the outputs are
 `build-rtss-hp/zephyr/zephyr.elf` and `build-rtss-hp/zephyr/zephyr.bin`.
 
+## AppKit-E8 RTSS-HP CI artifact
+
+The AppKit uses the `ensemble_e8_ak/ae822fa0e5597bs0/rtss_hp` board target
+and UART4 for the console. The `alif-e8-appkit-rtss-hp-firmware` artifact
+contains `zephyr.elf`, `zephyr.bin`, and the Kconfig snapshot `zephyr.config`.
+Extract these files into the `zephyr/` subdirectory of the build directory
+passed to `prepare_boot.sh`. Use a known-good AppKit boot configuration and
+the matching Alif Security Toolkit device inputs when packaging for boot.
+
 ## Package and switch the board to RTSS-HP
 
 The two demos use the same MRAM application slot and share camera, LCD, and

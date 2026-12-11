@@ -33,6 +33,8 @@ def main():
     bl32 = args.bl32.resolve() if apss else None
     elf_path, bin_path = build / "zephyr/zephyr.elf", build / "zephyr/zephyr.bin"
     build_config_path = build / "zephyr/.config"
+    if not build_config_path.is_file():
+        build_config_path = build / "zephyr/zephyr.config"
     paths = [elf_path, bin_path, build_config_path, toolkit / "app-gen-toc", config_path]
     if bl32:
         paths.append(bl32)
@@ -42,8 +44,10 @@ def main():
     if not (toolkit / "build/images").is_dir():
         parser.error("Toolkit build/images must contain the board's boot inputs")
     build_config = set(build_config_path.read_text().splitlines())
-    cpu_config = ("CONFIG_CPU_CORTEX_A32=y" if apss
-                  else "CONFIG_SOC_AE822FA0E5597LS0_RTSS_HP=y")
+    soc = "AE822FA0E5597LS0"
+    if not apss and "CONFIG_SOC_AE822FA0E5597BS0_RTSS_HP=y" in build_config:
+        soc = "AE822FA0E5597BS0"
+    cpu_config = "CONFIG_CPU_CORTEX_A32=y" if apss else f"CONFIG_SOC_{soc}_RTSS_HP=y"
     app_address = 0x80100000
     if cpu_config not in build_config or f"CONFIG_FLASH_BASE_ADDRESS={app_address:#x}" not in build_config:
         parser.error(f"Expected the {args.target} build linked for {app_address:#x}")
@@ -97,9 +101,10 @@ def main():
         raise RuntimeError("BL32 overlaps the Zephyr image")
     if app_address + (images / "zephyr.bin").stat().st_size > toc_address:
         raise RuntimeError("Zephyr image overlaps the generated ATOC")
+    programming_device = f"{soc}_M55_HP"
     manifest = {
-        "programming_device": "AE822FA0E5597LS0_M55_HP",
-        "debug_device": "AE822FA0E5597LS0_A32_0" if apss else "AE822FA0E5597LS0_M55_HP",
+        "programming_device": programming_device,
+        "debug_device": f"{soc}_A32_0" if apss else programming_device,
         "elf_sha256": sha256(elf_path),
         "boot_config_sha256": sha256(config_path),
         "images": [],

@@ -1,0 +1,16 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+
+/ {
+    chosen {
+        zephyr,console = &uart2;
+        zephyr,shell-uart = &uart2;
+    };
+};
+
+/* Reuse the demo's PRG UART wiring. The standalone HP image owns UART2. */
+&uart4 { status = "disabled"; };
+&uart2 {
+    status = "okay";
+    pinctrl-0 = <&uart2_default>;
+    pinctrl-names = "default";
+};

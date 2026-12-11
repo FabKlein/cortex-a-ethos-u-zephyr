@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+#include <zephyr/dt-bindings/pinctrl/alif-ensemble-pinctrl.h>
+
+/ {
+    chosen {
+        zephyr,console = &uart4;
+        zephyr,shell-uart = &uart4;
+    };
+};
+
+&uart2 { status = "disabled"; };
+&uart4 { status = "okay"; };
+
+/* The AppKit board DTS does not declare I2C1 pinctrl. */
+&pinctrl {
+    i2c1_default: i2c1_default {
+        group0 {
+            pinmux = <PIN_P7_2__I2C1_SDA_C>, <PIN_P7_3__I2C1_SCL_C>;
+            input-enable;
+            drive-strength = <12>;
+        };
+    };
+};

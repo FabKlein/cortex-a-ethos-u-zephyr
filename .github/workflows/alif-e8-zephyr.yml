@@ -149,6 +149,30 @@ jobs:
             ${{ env.ALIF_WORKSPACE }}/build-rtss-hp/zephyr/zephyr.bin
           if-no-files-found: error
 
+      - name: Build Alif E8 AppKit RTSS-HP
+        if: matrix.profile == 'alif'
+        env:
+          ALIF_BOARD: ensemble_e8_ak/ae822fa0e5597bs0/rtss_hp
+        run: |
+          source "$ALIF_WORKSPACE/.venv-zephyr/bin/activate"
+          export BUILD_DIR="$ALIF_WORKSPACE/build-appkit-rtss-hp"
+          sh "$ALIF_WORKSPACE/mpipe-face-demo/platforms/alif-e8-rtss-hp/build.sh"
+          test -s "$BUILD_DIR/zephyr/zephyr.elf"
+          test -s "$BUILD_DIR/zephyr/zephyr.bin"
+          grep -Fxq CONFIG_SOC_AE822FA0E5597BS0_RTSS_HP=y "$BUILD_DIR/zephyr/.config"
+          cp "$BUILD_DIR/zephyr/.config" "$BUILD_DIR/zephyr/zephyr.config"
+
+      - name: Upload Alif E8 AppKit RTSS-HP firmware
+        if: matrix.profile == 'alif'
+        uses: actions/upload-artifact@v4
+        with:
+          name: alif-e8-appkit-rtss-hp-firmware
+          path: |
+            ${{ env.ALIF_WORKSPACE }}/build-appkit-rtss-hp/zephyr/zephyr.elf
+            ${{ env.ALIF_WORKSPACE }}/build-appkit-rtss-hp/zephyr/zephyr.bin
+            ${{ env.ALIF_WORKSPACE }}/build-appkit-rtss-hp/zephyr/zephyr.config
+          if-no-files-found: error
+
       - name: Build Corstone-320 and Corstone-1000-A320
         if: matrix.profile == 'fvp'
         run: |
