@@ -57,6 +57,9 @@ python3 scripts/replay_fvp.py --platform "$platform" \
 
 ## GitHub Actions
 
+The Alif build uploads `zephyr.elf` and `zephyr.bin` in two archives,
+`alif-e8-apss-firmware` and `alif-e8-rtss-hp-firmware`.
+
 The firmware workflow builds Alif APSS and RTSS-HP and both Corstone FVP
 variants. Both FVP jobs use stock SDS 3.1.0 to play three NASA frames and
 record Panel, Detections, and Metrics over Ethernet.

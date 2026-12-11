@@ -120,6 +120,16 @@ jobs:
           test -s "$BUILD_DIR/zephyr/zephyr.elf"
           test -s "$BUILD_DIR/zephyr/zephyr.bin"
 
+      - name: Upload Alif E8 APSS firmware
+        if: matrix.profile == 'alif'
+        uses: actions/upload-artifact@v4
+        with:
+          name: alif-e8-apss-firmware
+          path: |
+            ${{ env.ALIF_WORKSPACE }}/build-apss/zephyr/zephyr.elf
+            ${{ env.ALIF_WORKSPACE }}/build-apss/zephyr/zephyr.bin
+          if-no-files-found: error
+
       - name: Build Cortex-M55 RTSS HP
         if: matrix.profile == 'alif'
         run: |
@@ -128,6 +138,16 @@ jobs:
           sh "$ALIF_WORKSPACE/mpipe-face-demo/platforms/alif-e8-rtss-hp/build.sh"
           test -s "$BUILD_DIR/zephyr/zephyr.elf"
           test -s "$BUILD_DIR/zephyr/zephyr.bin"
+
+      - name: Upload Alif E8 RTSS-HP firmware
+        if: matrix.profile == 'alif'
+        uses: actions/upload-artifact@v4
+        with:
+          name: alif-e8-rtss-hp-firmware
+          path: |
+            ${{ env.ALIF_WORKSPACE }}/build-rtss-hp/zephyr/zephyr.elf
+            ${{ env.ALIF_WORKSPACE }}/build-rtss-hp/zephyr/zephyr.bin
+          if-no-files-found: error
 
       - name: Build Corstone-320 and Corstone-1000-A320
         if: matrix.profile == 'fvp'
